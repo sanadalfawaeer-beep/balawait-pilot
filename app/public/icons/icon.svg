@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#2F5E8E"/>
+  <text x="250" y="396" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="420" fill="#FBF3E2">B</text>
+  <ellipse cx="322" cy="150" rx="56" ry="76" transform="rotate(-20 322 150)" fill="#2F5E8E"/>
+  <path d="M306 98 C332 126 294 178 320 210" fill="none" stroke="#FBF3E2" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="414" cy="96" r="14" fill="#F1C166"/>
+</svg>

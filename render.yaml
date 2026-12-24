@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: balawait
+    runtime: node
+    plan: starter
+    region: frankfurt
+    rootDir: app
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 24.20.0
+      - key: DATA_DIR
+        value: /data
+      - key: PUBLIC_BASE_URL
+        value: https://dorakqr.com
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: balawait-data
+      mountPath: /data
+      sizeGB: 1
