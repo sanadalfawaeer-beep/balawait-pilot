@@ -349,13 +349,45 @@ const customerNotifyPage = (shop, order) => layout({
 
 /* ---------- Staff ---------- */
 
+const staffChooserPage = (shops) => layout({
+  title: 'اختر المحل — BalaWait',
+  body: `
+  <main class="center-shell staff-chooser-shell">
+    <section class="customer-card chooser-card">
+      ${brand()}
+      <h1>اختر المحل</h1>
+      <p class="muted">اختر المطعم أو الكافيه عشان تكمل للوحة الموظفين.</p>
+      <div class="shop-choices">
+        ${shops.length ? shops.map((shop) => {
+          const theme = themeOf(shop);
+          const mark = theme.key === 'holysmash'
+            ? `<span class="shop-choice-mark shop-choice-mark--logo"><img src="${theme.logoRed}" alt=""></span>`
+            : `<span class="shop-choice-mark">${esc((shop.name_ar || shop.slug || '?').trim().charAt(0))}</span>`;
+          return `
+          <a class="shop-choice" href="/staff/${esc(encodeURIComponent(shop.slug))}">
+            ${mark}
+            <span class="shop-choice-text">
+              <strong>${esc(shop.name_ar)}</strong>
+              <span class="hint">${esc(shop.name_en || shop.slug)} · ETA ${Number(shop.default_eta_min)} د</span>
+            </span>
+            <span class="shop-choice-arrow" aria-hidden="true">‹</span>
+          </a>`;
+        }).join('') : '<p class="empty">ما في محلات بعد. أضف محل من لوحة الإدارة.</p>'}
+      </div>
+      <p class="hint"><a href="/">الرئيسية</a> · <a href="/admin">الإدارة</a></p>
+    </section>
+  </main>`
+});
+
 const staffLoginPage = (shop, { error = null } = {}) => layout({
   title: `دخول الموظفين — ${shop.name_ar}`,
   manifest: `/staff/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
+  theme: themeOf(shop),
   body: `
   <main class="center-shell">
     <section class="customer-card login-card">
-      ${brand()}
+      ${customerBrand(shop)}
+      ${hsWave()}
       <p class="shop-label">${esc(shop.name_ar)}</p>
       <h1>دخول الموظفين</h1>
       <p class="muted">أدخل رمز المحل السري.</p>
@@ -366,7 +398,8 @@ const staffLoginPage = (shop, { error = null } = {}) => layout({
                required autofocus autocomplete="off" placeholder="••••" maxlength="8">
         <button class="btn btn--primary btn--block">دخول</button>
       </form>
-      <p class="hint"><a href="/s/${esc(shop.slug)}">واجهة الزبون</a></p>
+      <p class="hint"><a href="/staff">تغيير المحل</a> · <a href="/s/${esc(shop.slug)}">واجهة الزبون</a></p>
+      ${poweredLine(shop)}
     </section>
   </main>`
 });
@@ -463,10 +496,11 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null } = 
   return layout({
     title: `لوحة ${shop.name_ar}`,
     manifest: `/staff/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
+    theme: themeOf(shop),
     body: `
   <header class="app-top">
     <div class="app-top-inner">
-      ${brand()}
+      ${customerBrand(shop)}
       <div class="app-top-right">
         <span class="shop-label">${esc(shop.name_ar)}</span>
         <span class="conn conn--ok" id="connStatus" aria-live="polite">متصل</span>
@@ -508,6 +542,7 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null } = 
       <summary>خلصت اليوم <span id="count-done">${fragments.counts.done}</span></summary>
       <div id="doneBody">${fragments.sections.done}</div>
     </details>
+    ${poweredLine(shop)}
   </main>`
   });
 };
@@ -722,6 +757,7 @@ module.exports = {
   customerLookupPage,
   customerNotifyPage,
   customerStatusPage,
+  staffChooserPage,
   staffLoginPage,
   staffBoardPage,
   staffBoardSections,

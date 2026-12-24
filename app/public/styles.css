@@ -1040,3 +1040,59 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
 .theme-holysmash .lookup-form input { font-family: 'Anton', 'Cairo', sans-serif; letter-spacing: .06em; }
 .theme-holysmash .star { color: rgba(255, 255, 255, .35); }
 .theme-holysmash .star.is-on { color: #F6E3C3; }
+
+/* ---------- Staff chooser & Holy Smash staff board ---------- */
+
+.chooser-card { width: min(460px, 100%); }
+.shop-choices { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 14px; }
+.shop-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 16px;
+  text-decoration: none;
+  color: var(--cocoa);
+  transition: border-color .12s ease, background .12s ease, transform .12s ease;
+}
+.shop-choice:hover { border-color: var(--cocoa); background: var(--cream); }
+.shop-choice:active { transform: translateY(1px); }
+.shop-choice-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--oat);
+  border: 1.5px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-family: 'Baloo Bhaijaan 2', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--cobalt);
+  flex: none;
+  overflow: hidden;
+}
+.shop-choice-mark--logo { background: #fff; padding: 4px; border-color: #E8D9CC; }
+.shop-choice-mark--logo img { width: 100%; height: 100%; object-fit: contain; }
+.shop-choice-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; }
+.shop-choice-text strong { font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 16px; }
+.shop-choice-text .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-choice-arrow { font-size: 28px; color: var(--cobalt); line-height: 1; }
+
+.theme-holysmash .app-top { background: #FFFFFF; }
+.theme-holysmash .app-top .hs-logo { height: 38px; max-width: 180px; }
+.theme-holysmash .staff-shell .btn--accent { background: var(--cobalt); color: var(--cream); }
+.theme-holysmash .staff-shell .btn--accent:hover { background: var(--cobalt-deep); }
+.theme-holysmash .staff-shell .btn--success { background: var(--ink); color: var(--cream); }
+.theme-holysmash .staff-shell .btn--success:hover { background: #000; }
+.theme-holysmash .count { background: var(--cobalt); color: var(--cream); border-color: var(--cocoa); }
+.theme-holysmash .order-num,
+.theme-holysmash .stat strong { font-family: 'Anton', 'Cairo', sans-serif; font-weight: 400; letter-spacing: .01em; }
+.theme-holysmash .order-card.status-ready { background: #FDF3F3; border-color: var(--cobalt); }
+.theme-holysmash .chip--preparing { background: #FBEAEC; color: var(--cobalt); border: 1px solid #EBC3C8; }
+.theme-holysmash .chip--collected { background: #F6E3C3; color: var(--ink); }
+.theme-holysmash .mode-banner { background: #FFFFFF; border-color: var(--border-strong); }
+.theme-holysmash .board-head h2 { font-family: 'Cairo', sans-serif; font-weight: 800; }
+.theme-holysmash .staff-shell .powered { margin-top: 22px; }

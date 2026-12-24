@@ -217,9 +217,11 @@ app.get('/manifest.webmanifest', (req, res) => {
 app.get('/staff/:slug/manifest.webmanifest', (req, res) => {
   const shop = getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).json({ error: 'not_found' });
+  const theme = views.themeOf(shop);
   res.type('application/manifest+json').send(manifestFor({
-    name: `BalaWait — ${shop.name_ar}`,
-    startUrl: `/staff/${shop.slug}`
+    name: theme.key === 'holysmash' ? 'Holy Smash Burger — Staff' : `BalaWait — ${shop.name_ar}`,
+    startUrl: `/staff/${shop.slug}`,
+    theme
   }));
 });
 
@@ -389,7 +391,7 @@ const requireShopApi = (req, res, next) => {
   next();
 };
 
-app.get('/staff', (req, res) => res.redirect('/staff/holy-smash'));
+app.get('/staff', (req, res) => res.send(views.staffChooserPage(listShops())));
 
 app.get('/staff/:slug', (req, res) => {
   const shop = getShopBySlug(req.params.slug);

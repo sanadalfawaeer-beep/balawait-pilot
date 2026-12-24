@@ -65,6 +65,8 @@ Open `http://localhost:3000`.
 
 ### Staff (iPad-first)
 
+- `/staff` shows a **shop chooser** listing every restaurant/café in the database; picking one goes to `/staff/{slug}`.
+- Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by BalaWait` footer). `/staff` chooser and `/admin` stay in BalaWait branding.
 - Orders appear automatically when customers enter their numbers; new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
@@ -78,7 +80,7 @@ Shop `holy-smash` uses the **`holysmash` customer theme** (set in `/admin` → E
 - Official Holy Smash logo (red on light cards, white on the deep-red ready/rating cards), wavy red/white divider, red `#9D2235` / dark red `#7E1B2A` / cream `#FBF6EE` / ink `#2A1416`, heavy Cairo Arabic headings, Anton numbers, small “Powered by BalaWait” footer.
 - Customer-facing manifest uses the red Holy Smash theme and icons; `/s/holy-smash` adds to Home Screen as “Holy Smash Burger”.
 - Brand assets live in `app/public/brands/holy-smash/` (`logo-red.png`, `logo-white.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
-- Staff board and admin stay in BalaWait branding; only customer screens are white-labelled.
+- Staff login and staff board also use the `holysmash` theme (logo, colours, fonts); the `/staff` chooser and `/admin` stay in BalaWait branding.
 
 ### Notifications — what works where
 
@@ -101,7 +103,7 @@ cd app
 npm run smoke
 ```
 
-**79 checks passed** — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen, tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, and Holy Smash customer theme/logo/manifest. The test deletes its temporary shop and orders.
+**83 checks passed** — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen, tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop and orders.
 
 ---
 
