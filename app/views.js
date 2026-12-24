@@ -684,13 +684,13 @@ const homePage = () => layout({
     <section class="customer-card">
       ${brand()}
       <h1>BalaWait app</h1>
-      <p class="muted">Demo links. Replace these with real shop links after onboarding.</p>
+      <p class="muted">Customer notification layer for Holy Smash Burger.</p>
       <div class="home-links">
-        <a class="btn btn--primary" href="/s/rabieh">Customer lookup</a>
-        <a class="btn btn--secondary" href="/staff/rabieh">Staff board</a>
+        <a class="btn btn--primary" href="/s/holy-smash">Customer QR</a>
+        <a class="btn btn--secondary" href="/staff/holy-smash">Staff board</a>
         <a class="btn btn--secondary" href="/admin">Admin</a>
       </div>
-      <p class="hint">Demo PIN: 1234 · Orders #1 preparing, #2 ready, #3 collected (rating demo).</p>
+      <p class="hint">Holy Smash PIN: 1234 (change from admin) · Customer page: /s/holy-smash</p>
     </section>
   </main>`
 });

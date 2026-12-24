@@ -10,7 +10,18 @@ No order summary, no seller order creation, no POS replacement.
 
 ---
 
-## Run it
+## Live HTTPS (temporary free Render instance)
+
+**https://balawait.onrender.com** — connected to the public GitHub repo `sanadalfawaeer-beep/balawait-pilot`; auto-deploys on every push.
+
+- Customer (Holy Smash): https://balawait.onrender.com/s/holy-smash
+- Staff iPad: https://balawait.onrender.com/staff/holy-smash (PIN `1234`)
+- Admin: https://balawait.onrender.com/admin (`ADMIN_PASSWORD` set in Render env)
+- Stand: https://balawait.onrender.com/stand/holy-smash
+
+**Important:** this is Render's **free** plan — the filesystem is ephemeral. The Holy Smash shop is recreated on boot, but orders, PIN changes, ETA changes and the Google review URL reset whenever the service restarts or spins down. For a real pilot, either upgrade the service to Starter (~$7/mo) and mount a persistent disk at `/data`, or move the database to Firebase/Firestore. `dorakqr.com` stays on Netlify untouched for now.
+
+## Run it locally
 
 ```bash
 cd app
