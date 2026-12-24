@@ -26,7 +26,8 @@ const {
   markLastSeen,
   statsForShop,
   savePushSubscription,
-  deletePushSubscriptionsForOrder
+  deletePushSubscriptionsForOrder,
+  ensurePilotShop
 } = require('./db');
 const push = require('./push');
 const views = require('./views');
@@ -642,6 +643,9 @@ app.use((error, req, res, next) => {
   if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'server_error' });
   res.status(500).send(views.notFoundPage());
 });
+
+// Make sure the pilot shop exists on a fresh deploy (no demo orders seeded here).
+ensurePilotShop();
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`BalaWait app on http://localhost:${PORT}`);

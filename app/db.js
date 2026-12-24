@@ -462,20 +462,7 @@ function setSetting(key, value) {
 const DEMO_REVIEW_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('كافيه الرابية عمّان')}`;
 const HOLY_SMASH_REVIEW_PLACEHOLDER = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Holy Smash Burger Mecca St Amman')}`;
 
-function seedDemo() {
-  let demo = getShopBySlug('rabieh');
-  if (!demo) {
-    demo = createShop({
-      slug: 'rabieh',
-      nameAr: 'كافيه الرابية',
-      nameEn: 'Al Rabieh Café',
-      pin: '1234',
-      eta: 7,
-      googleReviewUrl: DEMO_REVIEW_URL
-    });
-    console.log('Created demo shop rabieh (PIN 1234)');
-  }
-
+function ensurePilotShop() {
   let pilot = getShopBySlug('holy-smash');
   if (!pilot) {
     pilot = createShop({
@@ -491,6 +478,24 @@ function seedDemo() {
   } else if (pilot.theme !== 'holysmash') {
     updateShop(pilot.id, { theme: 'holysmash' });
   }
+  return pilot;
+}
+
+function seedDemo() {
+  let demo = getShopBySlug('rabieh');
+  if (!demo) {
+    demo = createShop({
+      slug: 'rabieh',
+      nameAr: 'كافيه الرابية',
+      nameEn: 'Al Rabieh Café',
+      pin: '1234',
+      eta: 7,
+      googleReviewUrl: DEMO_REVIEW_URL
+    });
+    console.log('Created demo shop rabieh (PIN 1234)');
+  }
+
+  ensurePilotShop();
 
   if (listOrdersForDate(demo.id).length === 0) {
     const now = Date.now();
@@ -545,5 +550,6 @@ module.exports = {
   deletePushSubscriptionsForOrder,
   getSetting,
   setSetting,
+  ensurePilotShop,
   seedDemo
 };
