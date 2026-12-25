@@ -7,7 +7,7 @@ import views from '../../app/views.js';
 import * as db from './db.js';
 import * as push from './push.js';
 
-const app = new Hono();
+const app = new Hono({ strict: false });
 
 const COOKIE_SHOP = 'bw_shop';
 const COOKIE_ADMIN = 'bw_admin';
@@ -741,6 +741,10 @@ app.get('/stand/:slug', async (c) => {
   if (!shop) return c.html(views.notFoundPage(), 404);
   return c.html(views.standPage(shop, qrSvgFor(c, shop)));
 });
+
+app.get('/index.html', (c) => c.redirect('/', 301));
+
+app.get('/favicon.ico', (c) => c.redirect('/icons/icon-192.png', 302));
 
 app.get('/', (c) => c.html(views.homePage()));
 
