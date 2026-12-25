@@ -33,6 +33,17 @@ const push = require('./push');
 const views = require('./views');
 
 const app = express();
+
+let initPromise = null;
+function ensureInit() {
+  if (!initPromise) {
+    initPromise = ensurePilotShop().catch((error) => {
+      initPromise = null;
+      throw error;
+    });
+  }
+  return initPromise;
+}
 const PORT = Number(process.env.PORT) || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-secret-change-me';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'balawait-admin';
@@ -59,6 +70,14 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
+});
+app.use(async (req, res, next) => {
+  try {
+    await ensureInit();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 /* ---------- Sessions ---------- */
@@ -659,21 +678,22 @@ app.use((error, req, res, next) => {
   res.status(500).send(views.notFoundPage());
 });
 
-(async () => {
-  try {
-    await ensurePilotShop();
-  } catch (error) {
-    console.error('startup: could not ensure pilot shop:', error.message);
-  }
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BalaWait app (Firestore) on http://localhost:${PORT}`);
-    const interfaces = os.networkInterfaces();
-    for (const list of Object.values(interfaces)) {
-      for (const net of list || []) {
-        if (net.family === 'IPv4' && !net.internal) {
-          console.log(`LAN: http://${net.address}:${PORT}`);
+if (require.main === module) {
+  ensureInit()
+    .catch((error) => console.error('startup: could not ensure pilot shop:', error.message))
+    .finally(() => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`BalaWait app (Firestore) on http://localhost:${PORT}`);
+        const interfaces = os.networkInterfaces();
+        for (const list of Object.values(interfaces)) {
+          for (const net of list || []) {
+            if (net.family === 'IPv4' && !net.internal) {
+              console.log(`LAN: http://${net.address}:${PORT}`);
+            }
+          }
         }
-      }
-    }
-  });
-})();
+      });
+    });
+}
+
+module.exports = { app, ensureInit };

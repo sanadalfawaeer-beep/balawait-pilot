@@ -452,7 +452,7 @@
 
     function schedule() {
       clearTimeout(pollTimer);
-      pollTimer = setTimeout(poll, document.hidden ? 30000 : 5000);
+      pollTimer = setTimeout(poll, document.hidden ? 30000 : 10000);
     }
 
     async function wakeLock() {
@@ -618,14 +618,14 @@
       suppressUntil = Date.now() + 800;
     }, { passive: true });
 
-    function schedule(ms = 3000) {
+    function schedule(ms = 18000) {
       clearTimeout(pollTimer);
       pollTimer = setTimeout(poll, ms);
     }
 
     async function poll() {
       if (document.hidden) {
-        schedule(5000);
+        schedule(30000);
         return;
       }
       if (Date.now() < suppressUntil) {
@@ -655,7 +655,7 @@
         setConn('offline');
       } finally {
         inFlight = false;
-        schedule(3000);
+        schedule(18000);
       }
     }
 
@@ -666,7 +666,7 @@
       }
     });
 
-    schedule(3000);
+    schedule(18000);
   }
 
   /* ---------- Elapsed ticker (works with replaced cards) ---------- */
