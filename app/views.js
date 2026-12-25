@@ -1143,14 +1143,18 @@ const adminShopCard = (shop, baseUrl, l) => {
     [at(l, 'stat_scans'), Number(stats.scans || 0)]
   ];
   const customerUrl = `${baseUrl}/s/${slug}`;
+  // Show the shop's English name as the main heading on the English admin, and Arabic on the Arabic admin.
+  const primaryName = l === 'en' && shop.name_en ? shop.name_en : shop.name_ar;
+  const secondaryName = l === 'en' ? shop.name_ar : (shop.name_en || '');
+  const secondaryDir = l === 'en' ? 'rtl' : 'ltr';
   return `
   <article class="admin-shop-card">
     <div class="admin-shop-main">
       <div class="admin-shop-head">
         ${mark}
         <div class="admin-shop-titles">
-          <h2>${esc(shop.name_ar)}</h2>
-          ${shop.name_en ? `<p class="admin-shop-en"><bdi dir="ltr">${esc(shop.name_en)}</bdi></p>` : ''}
+          <h2>${esc(primaryName)}</h2>
+          ${secondaryName ? `<p class="admin-shop-en"><bdi dir="${secondaryDir}">${esc(secondaryName)}</bdi></p>` : ''}
           <div class="admin-shop-chips">
             <span class="admin-chip admin-chip--slug" dir="ltr">/${esc(slug)}</span>
             <span class="admin-chip">${esc(at(l, 'eta_short', { n: Number(shop.default_eta_min) }))}</span>
