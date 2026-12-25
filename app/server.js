@@ -108,7 +108,7 @@ function cookieOptions(maxAge) {
 function setShopSession(res, shop) {
   const token = signSession({
     role: 'shop',
-    shopId: shop.id,
+    shopId: String(shop.id),
     slug: shop.slug,
     exp: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60
   });
@@ -214,8 +214,8 @@ app.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').send(manifestFor({ name: 'BalaWait', startUrl: '/' }));
 });
 
-app.get('/staff/:slug/manifest.webmanifest', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.get('/staff/:slug/manifest.webmanifest', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).json({ error: 'not_found' });
   const theme = views.themeOf(shop);
   res.type('application/manifest+json').send(manifestFor({
@@ -225,8 +225,8 @@ app.get('/staff/:slug/manifest.webmanifest', (req, res) => {
   }));
 });
 
-app.get('/s/:slug/manifest.webmanifest', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.get('/s/:slug/manifest.webmanifest', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).json({ error: 'not_found' });
   const theme = views.themeOf(shop);
   res.type('application/manifest+json').send(manifestFor({
@@ -238,14 +238,14 @@ app.get('/s/:slug/manifest.webmanifest', (req, res) => {
 
 /* ---------- Customer ---------- */
 
-app.get('/s/:slug', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.get('/s/:slug', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
   res.send(views.customerLookupPage(shop));
 });
 
-app.post('/s/:slug', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.post('/s/:slug', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
 
   if (!rateLimit(`lookup:${clientKey(req)}:${shop.id}`, 20, 60 * 1000)) {
@@ -259,7 +259,7 @@ app.post('/s/:slug', (req, res) => {
 
   let result;
   try {
-    result = lookupOrTrackOrder(shop, number);
+    result = await lookupOrTrackOrder(shop, number);
   } catch (error) {
     console.error(error);
     return res.status(500).send(views.customerLookupPage(shop, { error: ERR.server }));
@@ -267,18 +267,18 @@ app.post('/s/:slug', (req, res) => {
 
   const order = result.order;
   if (!order) {
-    addEvent(shop.id, null, 'lookup_fail', { number });
+    await addEvent(shop.id, null, 'lookup_fail', { number });
     return res.status(404).send(views.customerLookupPage(shop, { error: ERR.lookup }));
   }
 
   if (order.status === 'cancelled') {
-    addEvent(shop.id, order.id, 'lookup_fail', { number, reason: 'cancelled' });
+    await addEvent(shop.id, order.id, 'lookup_fail', { number, reason: 'cancelled' });
     return res.status(409).send(views.customerLookupPage(shop, { error: ERR.cancelled }));
   }
 
-  addEvent(shop.id, order.id, 'lookup_ok', { number, created: result.created });
+  await addEvent(shop.id, order.id, 'lookup_ok', { number, created: result.created });
   if (result.created) {
-    addEvent(shop.id, order.id, 'tracking_started', { number });
+    await addEvent(shop.id, order.id, 'tracking_started', { number });
   }
 
   if (['preparing', 'ready'].includes(order.status) || order.status === 'new') {
@@ -288,19 +288,20 @@ app.post('/s/:slug', (req, res) => {
   res.redirect(`/o/${order.token}`);
 });
 
-app.get('/o/:token', (req, res) => {
-  const order = getOrderByToken(req.params.token);
+app.get('/o/:token', async (req, res) => {
+  const order = await getOrderByToken(req.params.token);
   if (!order) return res.status(404).send(views.notFoundPage());
-  const shop = getShopById(order.shop_id);
-  addEvent(order.shop_id, order.id, 'page_open', {});
+  const shop = await getShopById(order.shop_id);
+  if (!shop) return res.status(404).send(views.notFoundPage());
+  await addEvent(order.shop_id, order.id, 'page_open', {});
   res.send(views.customerStatusPage(shop, order));
 });
 
-app.get('/api/orders/:token', (req, res) => {
-  const order = getOrderByToken(req.params.token);
+app.get('/api/orders/:token', async (req, res) => {
+  const order = await getOrderByToken(req.params.token);
   if (!order) return res.status(404).json({ error: 'not_found' });
-  const shop = getShopById(order.shop_id);
-  markLastSeen(order.token);
+  const shop = await getShopById(order.shop_id);
+  await markLastSeen(order.token);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: order.status,
@@ -308,24 +309,24 @@ app.get('/api/orders/:token', (req, res) => {
     etaMin: Number(order.eta_min),
     createdAt: order.created_at,
     readyAt: new Date(Date.parse(order.created_at) + Number(order.eta_min) * 60000).toISOString(),
-    collectedAt: order.collected_at,
+    collectedAt: order.collected_at || null,
     rating: order.rating ? Number(order.rating) : null,
     googleReviewUrl: shop ? shop.google_review_url || null : null,
-    shopName: order.shop_name_ar,
-    shopSlug: order.shop_slug
+    shopName: order.shop_name_ar || (shop ? shop.name_ar : null),
+    shopSlug: shop ? shop.slug : null
   });
 });
 
-app.post('/api/orders/:token/rate', (req, res) => {
-  const order = getOrderByToken(req.params.token);
+app.post('/api/orders/:token/rate', async (req, res) => {
+  const order = await getOrderByToken(req.params.token);
   if (!order) return res.status(404).json({ error: 'not_found' });
   const value = Number(req.body && req.body.rating);
   if (!Number.isInteger(value) || value < 1 || value > 5) {
     return res.status(400).json({ error: 'invalid_rating' });
   }
-  const result = rateOrder(order.token, value);
+  const result = await rateOrder(order.token, value);
   if (result.error) return res.status(400).json({ error: result.error });
-  const shop = getShopById(order.shop_id);
+  const shop = await getShopById(order.shop_id);
   res.json({
     ok: true,
     rating: value,
@@ -335,20 +336,21 @@ app.post('/api/orders/:token/rate', (req, res) => {
 
 /* ---------- Push notifications ---------- */
 
-app.get('/api/push/key', (req, res) => {
+app.get('/api/push/key', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ publicKey: push.getPublicKey() });
+    const publicKey = await push.getPublicKey();
+    res.json({ publicKey });
   } catch (error) {
     console.error('push key error:', error);
     res.status(500).json({ error: 'push_unavailable' });
   }
 });
 
-app.post('/api/push/subscribe', (req, res) => {
+app.post('/api/push/subscribe', async (req, res) => {
   const token = String((req.body && req.body.token) || '').trim();
   const subscription = req.body && req.body.subscription;
-  const order = token ? getOrderByToken(token) : null;
+  const order = token ? await getOrderByToken(token) : null;
   if (!order) return res.status(404).json({ error: 'not_found' });
   if (order.status === 'cancelled') return res.status(409).json({ error: 'cancelled' });
 
@@ -358,61 +360,72 @@ app.post('/api/push/subscribe', (req, res) => {
     return res.status(400).json({ error: 'invalid_subscription' });
   }
 
-  savePushSubscription(order.id, order.shop_id, {
+  await savePushSubscription(order.id, order.shop_id, {
     endpoint,
     p256dh: String(keys.p256dh),
     auth: String(keys.auth)
   });
-  addEvent(order.shop_id, order.id, 'push_subscribed', {});
+  await addEvent(order.shop_id, order.id, 'push_subscribed', {});
   res.json({ ok: true });
 });
 
 /* ---------- Staff ---------- */
 
-const requireShop = (req, res, next) => {
-  const shop = getShopBySlug(req.params.slug);
-  if (!shop) return res.status(404).send(views.notFoundPage());
-  const session = getShopSession(req);
-  if (!session || Number(session.shopId) !== Number(shop.id)) {
-    return res.redirect(`/staff/${shop.slug}`);
+const requireShop = async (req, res, next) => {
+  try {
+    const shop = await getShopBySlug(req.params.slug);
+    if (!shop) return res.status(404).send(views.notFoundPage());
+    const session = getShopSession(req);
+    if (!session || String(session.shopId) !== String(shop.id)) {
+      return res.redirect(`/staff/${shop.slug}`);
+    }
+    req.shop = shop;
+    next();
+  } catch (error) {
+    next(error);
   }
-  req.shop = shop;
-  next();
 };
 
-const requireShopApi = (req, res, next) => {
-  const shop = getShopBySlug(req.params.slug);
-  if (!shop) return res.status(404).json({ error: 'not_found' });
-  const session = getShopSession(req);
-  if (!session || Number(session.shopId) !== Number(shop.id)) {
-    return res.status(401).json({ error: 'unauthorized' });
+const requireShopApi = async (req, res, next) => {
+  try {
+    const shop = await getShopBySlug(req.params.slug);
+    if (!shop) return res.status(404).json({ error: 'not_found' });
+    const session = getShopSession(req);
+    if (!session || String(session.shopId) !== String(shop.id)) {
+      return res.status(401).json({ error: 'unauthorized' });
+    }
+    req.shop = shop;
+    next();
+  } catch (error) {
+    next(error);
   }
-  req.shop = shop;
-  next();
 };
 
-app.get('/staff', (req, res) => res.send(views.staffChooserPage(listShops())));
+app.get('/staff', async (req, res) => {
+  const shops = await listShops();
+  res.send(views.staffChooserPage(shops));
+});
 
-app.get('/staff/:slug', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.get('/staff/:slug', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
 
   const session = getShopSession(req);
-  if (!session || Number(session.shopId) !== Number(shop.id)) {
+  if (!session || String(session.shopId) !== String(shop.id)) {
     return res.send(views.staffLoginPage(shop));
   }
 
-  const orders = listOrdersForDate(shop.id);
-  const stats = statsForShop(shop.id);
+  const orders = await listOrdersForDate(shop.id);
+  const stats = await statsForShop(shop.id);
   const message = OK[req.query.ok] || null;
   const error = ERR[req.query.err] || null;
   res.send(views.staffBoardPage(shop, orders, stats, { message, error }));
 });
 
-app.get('/api/staff/:slug/board', requireShopApi, (req, res) => {
+app.get('/api/staff/:slug/board', requireShopApi, async (req, res) => {
   const { shop } = req;
-  const orders = listOrdersForDate(shop.id);
-  const stats = statsForShop(shop.id);
+  const orders = await listOrdersForDate(shop.id);
+  const stats = await statsForShop(shop.id);
   const fragments = views.staffBoardSections(shop, orders, stats);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
@@ -423,8 +436,8 @@ app.get('/api/staff/:slug/board', requireShopApi, (req, res) => {
   });
 });
 
-app.post('/staff/:slug/login', (req, res) => {
-  const shop = getShopBySlug(req.params.slug);
+app.post('/staff/:slug/login', async (req, res) => {
+  const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
 
   if (!rateLimit(`pin:${clientKey(req)}:${shop.id}`, 8, 15 * 60 * 1000)) {
@@ -445,11 +458,11 @@ app.post('/staff/:slug/logout', (req, res) => {
 });
 
 app.post('/staff/:slug/orders/:id/advance', requireShop, async (req, res) => {
-  const order = getOrderById(req.params.id);
-  if (!order || Number(order.shop_id) !== Number(req.shop.id)) {
+  const order = await getOrderById(req.params.id);
+  if (!order || String(order.shop_id) !== String(req.shop.id)) {
     return res.redirect(`/staff/${req.shop.slug}?err=not_found`);
   }
-  const updated = advanceOrder(order.id, req.shop.id);
+  const updated = await advanceOrder(order.id, req.shop.id);
 
   if (updated && updated.status === 'ready') {
     try {
@@ -461,7 +474,7 @@ app.post('/staff/:slug/orders/:id/advance', requireShop, async (req, res) => {
 
   if (updated && updated.status === 'collected') {
     try {
-      deletePushSubscriptionsForOrder(updated.id);
+      await deletePushSubscriptionsForOrder(updated.id);
     } catch {}
   }
 
@@ -469,16 +482,16 @@ app.post('/staff/:slug/orders/:id/advance', requireShop, async (req, res) => {
   res.redirect(`/staff/${req.shop.slug}?ok=${ok}`);
 });
 
-app.post('/staff/:slug/orders/:id/undo', requireShop, (req, res) => {
-  const result = undoOrder(req.params.id, req.shop.id);
+app.post('/staff/:slug/orders/:id/undo', requireShop, async (req, res) => {
+  const result = await undoOrder(req.params.id, req.shop.id);
   res.redirect(`/staff/${req.shop.slug}?${result.ok ? 'ok=undone' : `err=${result.reason === 'too_late' ? 'undo_late' : 'undo_none'}`}`);
 });
 
-app.post('/staff/:slug/orders/:id/cancel', requireShop, (req, res) => {
-  const updated = cancelOrder(req.params.id, req.shop.id);
+app.post('/staff/:slug/orders/:id/cancel', requireShop, async (req, res) => {
+  const updated = await cancelOrder(req.params.id, req.shop.id);
   if (updated && updated.status === 'cancelled') {
     try {
-      deletePushSubscriptionsForOrder(updated.id);
+      await deletePushSubscriptionsForOrder(updated.id);
     } catch {}
   }
   res.redirect(`/staff/${req.shop.slug}?ok=cancelled`);
@@ -491,9 +504,9 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-app.get('/admin', (req, res) => {
+app.get('/admin', async (req, res) => {
   if (!getAdminSession(req)) return res.send(views.adminLoginPage());
-  const shops = listShops();
+  const shops = await listShops();
   const message = OK[req.query.ok] || null;
   const error = ERR[req.query.err] || null;
   res.send(views.adminPage(shops, baseUrl(req), { message, error }));
@@ -526,7 +539,7 @@ function readShopForm(body) {
   return { nameAr, nameEn, pin, eta, rawReview, googleReviewUrl, theme };
 }
 
-app.post('/admin/shops', requireAdmin, (req, res) => {
+app.post('/admin/shops', requireAdmin, async (req, res) => {
   const slug = String(req.body.slug || '').trim().toLowerCase();
   const form = readShopForm(req.body);
 
@@ -540,7 +553,7 @@ app.post('/admin/shops', requireAdmin, (req, res) => {
   }
 
   try {
-    createShop({
+    await createShop({
       slug,
       nameAr: form.nameAr,
       nameEn: form.nameEn || null,
@@ -558,16 +571,16 @@ app.post('/admin/shops', requireAdmin, (req, res) => {
   res.redirect('/admin?ok=shop_created');
 });
 
-app.get('/admin/shops/:id/edit', requireAdmin, (req, res) => {
-  const shop = getShopById(req.params.id);
+app.get('/admin/shops/:id/edit', requireAdmin, async (req, res) => {
+  const shop = await getShopById(req.params.id);
   if (!shop) return res.status(404).send(views.notFoundPage());
   const message = OK[req.query.ok] || null;
   const error = ERR[req.query.err] || null;
   res.send(views.adminEditShopPage(shop, { message, error }));
 });
 
-app.post('/admin/shops/:id', requireAdmin, (req, res) => {
-  const existing = getShopById(req.params.id);
+app.post('/admin/shops/:id', requireAdmin, async (req, res) => {
+  const existing = await getShopById(req.params.id);
   if (!existing) return res.status(404).send(views.notFoundPage());
   const form = readShopForm(req.body);
 
@@ -576,11 +589,11 @@ app.post('/admin/shops/:id', requireAdmin, (req, res) => {
     (form.pin && !/^\d{4,8}$/.test(form.pin)) ||
     (form.rawReview && !isHttpUrl(form.rawReview))
   ) {
-    return res.redirect(`/admin/shops/${existing.id}/edit?err=shop`);
+    return res.redirect(`/admin/shops/${encodeURIComponent(existing.id)}/edit?err=shop`);
   }
 
   try {
-    updateShop(existing.id, {
+    await updateShop(existing.id, {
       nameAr: form.nameAr,
       nameEn: form.nameEn || null,
       pin: form.pin || null,
@@ -590,15 +603,15 @@ app.post('/admin/shops/:id', requireAdmin, (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.redirect(`/admin/shops/${existing.id}/edit?err=server`);
+    return res.redirect(`/admin/shops/${encodeURIComponent(existing.id)}/edit?err=server`);
   }
 
-  res.redirect(`/admin/shops/${existing.id}/edit?ok=shop_updated`);
+  res.redirect(`/admin/shops/${encodeURIComponent(existing.id)}/edit?ok=shop_updated`);
 });
 
 app.get('/admin/qr/:slug', requireAdmin, async (req, res, next) => {
   try {
-    const shop = getShopBySlug(req.params.slug);
+    const shop = await getShopBySlug(req.params.slug);
     if (!shop) return res.status(404).send('Not found');
     const svg = await qrSvgFor(req, shop);
     res.type('image/svg+xml').send(svg);
@@ -622,7 +635,7 @@ async function qrSvgFor(req, shop) {
 
 app.get('/stand/:slug', async (req, res, next) => {
   try {
-    const shop = getShopBySlug(req.params.slug);
+    const shop = await getShopBySlug(req.params.slug);
     if (!shop) return res.status(404).send(views.notFoundPage());
     const svg = await qrSvgFor(req, shop);
     res.send(views.standPage(shop, svg));
@@ -634,7 +647,7 @@ app.get('/stand/:slug', async (req, res, next) => {
 /* ---------- Home / health ---------- */
 
 app.get('/', (req, res) => res.send(views.homePage()));
-app.get('/health', (req, res) => res.json({ ok: true, at: nowIso() }));
+app.get('/health', (req, res) => res.json({ ok: true, at: nowIso(), db: 'firestore' }));
 
 /* ---------- Errors ---------- */
 
@@ -646,17 +659,21 @@ app.use((error, req, res, next) => {
   res.status(500).send(views.notFoundPage());
 });
 
-// Make sure the pilot shop exists on a fresh deploy (no demo orders seeded here).
-ensurePilotShop();
-
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`BalaWait app on http://localhost:${PORT}`);
-  const interfaces = os.networkInterfaces();
-  for (const list of Object.values(interfaces)) {
-    for (const net of list || []) {
-      if (net.family === 'IPv4' && !net.internal) {
-        console.log(`LAN: http://${net.address}:${PORT}`);
+(async () => {
+  try {
+    await ensurePilotShop();
+  } catch (error) {
+    console.error('startup: could not ensure pilot shop:', error.message);
+  }
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`BalaWait app (Firestore) on http://localhost:${PORT}`);
+    const interfaces = os.networkInterfaces();
+    for (const list of Object.values(interfaces)) {
+      for (const net of list || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          console.log(`LAN: http://${net.address}:${PORT}`);
+        }
       }
     }
-  }
-});
+  });
+})();

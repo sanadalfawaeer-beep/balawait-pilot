@@ -10,18 +10,20 @@ No order summary, no seller order creation, no POS replacement.
 
 ---
 
-## Live HTTPS (temporary free Render instance)
+## Live HTTPS
 
-**https://balawait.onrender.com** — connected to the public GitHub repo `sanadalfawaeer-beep/balawait-pilot`; auto-deploys on every push.
+**https://balawait.onrender.com** — Render web service connected to the public GitHub repo `sanadalfawaeer-beep/balawait-pilot`; redeploy on push (or `render deploys create srv-dcmq285g1s2s73aelqr0`).
 
 - Customer (Holy Smash): https://balawait.onrender.com/s/holy-smash
-- Staff iPad: https://balawait.onrender.com/staff/holy-smash (PIN `1234`)
+- Staff chooser: https://balawait.onrender.com/staff → pick **هولي سماش برجر** (PIN `1234`)
 - Admin: https://balawait.onrender.com/admin (`ADMIN_PASSWORD` set in Render env)
 - Stand: https://balawait.onrender.com/stand/holy-smash
 
-**Important:** this is Render's **free** plan — the filesystem is ephemeral. The Holy Smash shop is recreated on boot, but orders, PIN changes, ETA changes and the Google review URL reset whenever the service restarts or spins down. For a real pilot, either upgrade the service to Starter (~$7/mo) and mount a persistent disk at `/data`, or move the database to Firebase/Firestore. `dorakqr.com` stays on Netlify untouched for now.
+**Database:** **Google Firestore** (Firebase/GCP project `balawait-pilot`, region `eur3`, Native mode). All data — shops, orders, daily counters, push subscriptions, VAPID settings — persists in Firestore across Render restarts, sleeps and deploys. Render remains on the free plan; it may sleep after inactivity, so the first request can take a few seconds. `dorakqr.com` stays on Netlify untouched for now.
 
 ## Run it locally
+
+Requires the Firebase service-account key at `firebase-service-account.json` in the project root (`C:\Users\user\balawait\firebase-service-account.json`, gitignored) or `FIREBASE_SERVICE_ACCOUNT` JSON in the environment.
 
 ```bash
 cd app
@@ -45,7 +47,7 @@ Open `http://localhost:3000`.
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
 
-`npm run seed` creates two shops in a fresh `app/data/balawait.db`:
+`npm run seed` creates two shops in Firestore (project `balawait-pilot`):
 
 - **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google review URL set to a temporary Google Maps search. No fake orders.
 - **`rabieh`** — demo café with #1 preparing, #2 ready, #3 collected.
@@ -103,7 +105,7 @@ cd app
 npm run smoke
 ```
 
-**83 checks passed** — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen, tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop and orders.
+**85 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen, tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 
@@ -111,7 +113,7 @@ npm run smoke
 
 ```
 balawait/
-  app/          Node 24 + Express 5 + node:sqlite + web-push app (no build step)
+  app/          Node 24 + Express 5 + @google-cloud/firestore + web-push app (no build step)
   research/
     holy-smash-brief.md        public brand/menu info + dry-run checklist for the pilot shop
     smart-pager-competitor.md  Smart Pager (Jaber Group, 99Grill, Mecca St) teardown
@@ -125,10 +127,10 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 ## Before the pilot
 
 1. Replace the temporary **PIN** and **Google review URL** for `holy-smash` in `/admin`; confirm the Arabic brand name and the ETA.
-2. Deploy to a **public HTTPS URL** (Node 24 host with persistent disk, e.g. Railway/Render/Fly/VPS) and set `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `DATA_DIR=/data`. HTTPS is required for QR codes on cellular and for Web Push.
+2. Render is live at `https://balawait.onrender.com` with `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD` in its environment. If the domain changes, update `PUBLIC_BASE_URL` and redeploy.
 3. Test on the manager's iPad (Safari → Add to Home Screen) and on customer phones (Android + iPhone).
 4. Get the **POS name/vendor** (no replacement — only for order-number validation and real ETA later) and ask whether he knows Smart Pager at 99Grill.
-5. Logo / brand colours if the customer page should match Holy Smash instead of BalaWait.
+5. Confirm the final logo/brand colours (the current theme already uses the official Holy Smash red/cream/logo).
 
 ## Known limits
 
@@ -136,5 +138,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - No per-order ETA, no repeat-ring button, no auto-expiry, no low-rating gating (all ratings redirect to Google).
 - No seller order creation, no order items, no WhatsApp/phone capture.
 - Arabic-only product UI.
-- One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits, no automated backups.
-- Built-in `node:sqlite` requires Node 24+.
+- One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.
+- Firestore is on the free Spark tier; Firestore security rules are not used because all access is server-side via the service account.
+- Render free web service sleeps after inactivity; first request after sleep is slower.
+- Keep `firebase-service-account.json` secret; it is gitignored and only stored in Render's env (`FIREBASE_SERVICE_ACCOUNT`).

@@ -419,7 +419,7 @@ const orderCard = (shop, order) => {
   const label = customerStatusLabel(order.status);
   return `
   <article class="order-card status-${esc(order.status)}"
-           data-order-id="${Number(order.id)}" data-status="${esc(order.status)}">
+           data-order-id="${esc(order.id)}" data-status="${esc(order.status)}">
     <div class="order-top">
       <span class="order-num">#${Number(order.display_number)}</span>
       <div class="order-chips">
@@ -431,16 +431,16 @@ const orderCard = (shop, order) => {
       ${order.rating ? ` · تقييم ${Number(order.rating)}/5` : ''}
     </div>
     ${action ? `
-      <form method="post" action="/staff/${esc(shop.slug)}/orders/${Number(order.id)}/advance">
+      <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/advance">
         <button class="btn ${action.cls} btn--block btn--staff">${action.label}</button>
       </form>` : ''}
     ${active ? `
       <div class="order-actions">
         ${undoAllowed ? `
-          <form method="post" action="/staff/${esc(shop.slug)}/orders/${Number(order.id)}/undo">
+          <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/undo">
             <button type="submit" class="link-btn">تراجع</button>
           </form>` : ''}
-        <form method="post" action="/staff/${esc(shop.slug)}/orders/${Number(order.id)}/cancel"
+        <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/cancel"
               data-confirm="تلغي هذا الطلب؟">
           <button type="submit" class="link-btn link-btn--danger">إلغاء</button>
         </form>
@@ -626,7 +626,7 @@ const adminPage = (shops, baseUrl, { message = null, error = null } = {}) => lay
               <span class="hint">${esc(shop.slug)} · ETA ${Number(shop.default_eta_min)} د · ${shop.theme === 'holysmash' ? 'Holy Smash theme' : 'BalaWait theme'} · ${shop.google_review_url ? 'Google review ✓' : 'no Google review link'}</span>
             </div>
             <div class="shop-links">
-              <a href="/admin/shops/${Number(shop.id)}/edit">Edit</a>
+              <a href="/admin/shops/${esc(encodeURIComponent(shop.id))}/edit">Edit</a>
               <a href="/s/${esc(shop.slug)}" target="_blank" rel="noopener">Customer</a>
               <a href="/staff/${esc(shop.slug)}" target="_blank" rel="noopener">Staff</a>
               <a href="/stand/${esc(shop.slug)}" target="_blank" rel="noopener">Stand</a>
@@ -656,7 +656,7 @@ const adminEditShopPage = (shop, { message = null, error = null } = {}) => layou
     ${banner('error', error)}
     <section class="panel">
       <div class="panel-head"><h1>Edit shop — ${esc(shop.name_ar)}</h1><a class="link-btn" href="/admin">All shops</a></div>
-      <form method="post" action="/admin/shops/${Number(shop.id)}" class="admin-form">
+      <form method="post" action="/admin/shops/${esc(encodeURIComponent(shop.id))}" class="admin-form">
         ${adminShopFields(shop)}
         <button class="btn btn--primary" type="submit">Save changes</button>
       </form>

@@ -16,6 +16,10 @@ services:
         value: production
       - key: PUBLIC_BASE_URL
         value: https://balawait.onrender.com
+      - key: FIREBASE_PROJECT_ID
+        value: balawait-pilot
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: ADMIN_PASSWORD

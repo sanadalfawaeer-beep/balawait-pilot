@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Black-box smoke test for the pilot app (v0.3: POS-confirmed tracking, notifications, ETA, rating).
+ * Black-box smoke test for the pilot app (Firestore backend).
  * Start the server first (npm start), then run: npm run smoke
- * Creates a temporary shop and orders, checks the full flow, then deletes them.
+ * Creates a temporary shop and orders, checks the full flow, then deletes everything.
  */
 
-const { db } = require('./db');
+const store = require('./db');
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'balawait-admin';
@@ -87,20 +87,17 @@ async function getJson(pathname, headers = {}) {
   return { response, data };
 }
 
-const getOrder = (id) => db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(id));
-const eventCount = (orderId, type) =>
-  Number(db.prepare('SELECT COUNT(*) AS n FROM events WHERE order_id = ? AND type = ?').get(Number(orderId), type).n);
-
 (async () => {
   const stamp = Date.now().toString(36);
   const slug = `smoke-${stamp}`;
   const pin = '9876';
   const reviewUrl = 'https://g.page/r/smoke-test-review/review';
   let shop = null;
+  const today = store.businessDate();
 
   try {
     const health = await getJson('/health');
-    ok(health.response.ok && health.data && health.data.ok === true, 'health endpoint');
+    ok(health.response.ok && health.data && health.data.ok === true && health.data.db === 'firestore', 'health endpoint (Firestore)');
 
     /* ---------- Admin & shop ---------- */
 
@@ -133,8 +130,8 @@ const eventCount = (orderId, type) =>
     });
     ok(createShop.status === 302 && createShop.headers.get('location') === '/admin?ok=shop_created', 'create shop with review URL');
 
-    shop = db.prepare('SELECT * FROM shops WHERE slug = ?').get(slug);
-    ok(Boolean(shop), 'shop exists in database');
+    shop = await store.getShopBySlug(slug);
+    ok(Boolean(shop), 'shop exists in Firestore');
     ok(shop && shop.default_eta_min === 9 && shop.google_review_url === reviewUrl, 'ETA and Google review URL saved');
 
     const adminHtml = await (await admin.request('/admin')).text();
@@ -161,7 +158,7 @@ const eventCount = (orderId, type) =>
       }
     });
     ok(editShop.status === 302 && (editShop.headers.get('location') || '').includes('ok=shop_updated'), 'admin edits shop');
-    shop = db.prepare('SELECT * FROM shops WHERE slug = ?').get(slug);
+    shop = await store.getShopBySlug(slug);
     ok(shop.google_review_url === `${reviewUrl}?updated=1`, 'edited review URL persisted');
     ok(shop.pin_hash && shop.pin_hash.includes(':'), 'blank PIN keeps existing hash');
     const finalReviewUrl = shop.google_review_url;
@@ -207,16 +204,16 @@ const eventCount = (orderId, type) =>
     ok(lookup5Html.includes('id="orderStatus"') && lookup5Html.includes('statusMount'), 'notify screen embeds hidden status card');
     ok(!lookup5Html.includes('هذا طلبك؟') && !lookup5Html.includes('confirmForm'), 'old order-confirmation screen is gone');
 
-    let order = db.prepare('SELECT * FROM orders WHERE shop_id = ? ORDER BY id DESC LIMIT 1').get(shop.id);
+    let order = await store.lookupOrder(shop.id, today, 5);
     ok(Boolean(order) && order.display_number === 5, 'tracking order created for entered number');
     ok(order.status === 'preparing', 'tracking order starts as preparing');
-    ok(!Object.prototype.hasOwnProperty.call(order, 'items_text'), 'clean schema has no order summary column');
+    ok(!Object.prototype.hasOwnProperty.call(order, 'items_text'), 'no order summary field on order');
     ok(order.eta_min === 9, 'tracking order uses shop default ETA');
 
     const lookup5Again = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
     ok(lookup5Again.status === 200 && (await lookup5Again.text()).includes('id="notifyBtn"'), 'second lookup reuses the same tracking order');
-    const count5 = db.prepare('SELECT COUNT(*) AS n FROM orders WHERE shop_id = ? AND display_number = 5').get(shop.id).n;
-    ok(count5 === 1, 'no duplicate order on repeated lookup');
+    const ordersWith5 = (await store.listOrdersForDate(shop.id, today)).filter((o) => o.display_number === 5).length;
+    ok(ordersWith5 === 1, 'no duplicate order on repeated lookup');
 
     const statusPage = await fetch(`${BASE}/o/${order.token}`);
     const statusHtml = await statusPage.text();
@@ -234,12 +231,14 @@ const eventCount = (orderId, type) =>
     ok(boardApi.data.counts.preparing === 1 && boardApi.data.counts.ready === 0, 'board API counts preparing order');
     ok(boardApi.data.sections.preparing.includes(`data-order-id="${order.id}"`), 'board preparing section renders order');
     ok(boardApi.data.sections.stats.includes('جاهز الآن') && boardApi.data.sections.stats.includes('مسحات QR'), 'stats show ready-now and QR scans');
+    ok(boardApi.data.sections.stats.includes('1'), 'stats include tracked scan count');
     ok(!boardApi.data.sections.preparing.includes('order-items'), 'board card has no order summary');
 
     /* ---------- Push endpoints ---------- */
 
     const pushKey = await getJson('/api/push/key');
     ok(pushKey.response.status === 200 && typeof pushKey.data.publicKey === 'string' && pushKey.data.publicKey.length > 40, 'push public key endpoint');
+    ok((await store.getSetting('vapid_keys')) !== null, 'VAPID keys persisted in settings');
     const sw = await fetch(`${BASE}/sw.js`);
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification'), 'service worker served');
@@ -284,8 +283,7 @@ const eventCount = (orderId, type) =>
       }
     });
     ok(subOk.response.status === 200 && subOk.data.ok === true, 'push subscribe stores a valid-shaped subscription');
-    const subCount = db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE order_id = ?').get(order.id).n;
-    ok(subCount === 1, 'push subscription row saved');
+    ok((await store.listPushSubscriptions(order.id)).length === 1, 'push subscription row saved');
 
     /* ---------- Undo, ready again, collect, cleanup subscriptions ---------- */
 
@@ -299,8 +297,7 @@ const eventCount = (orderId, type) =>
     ok(collect.status === 302 && (collect.headers.get('location') || '').includes('ok=collected'), 'mark order collected');
     statusApi = await getJson(`/api/orders/${order.token}`);
     ok(statusApi.data.status === 'collected', 'status API reports collected');
-    const subAfterCollect = db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE order_id = ?').get(order.id).n;
-    ok(subAfterCollect === 0, 'push subscriptions removed on collection');
+    ok((await store.listPushSubscriptions(order.id)).length === 0, 'push subscriptions removed on collection');
 
     /* ---------- Rating → Google redirect ---------- */
 
@@ -312,9 +309,9 @@ const eventCount = (orderId, type) =>
     const rate = await customer.json(`/api/orders/${order.token}/rate`, { method: 'POST', payload: { rating: 5 } });
     ok(rate.response.status === 200 && rate.data.ok === true && rate.data.rating === 5, 'rating endpoint accepts 1–5');
     ok(rate.data.redirectUrl === finalReviewUrl, 'rating response returns shop Google review URL');
-    order = getOrder(order.id);
+    order = await store.getOrderById(order.id);
     ok(order.rating === 5 && Boolean(order.rated_at), 'rating stored on order');
-    ok(eventCount(order.id, 'rating_submitted') === 1, 'rating_submitted event written');
+    ok((await store.countOrderEvents(order.id, 'rating_submitted')) === 1, 'rating_submitted event written');
 
     const collectedHtml = await (await fetch(`${BASE}/o/${order.token}`)).text();
     ok(collectedHtml.includes('is-collected') && collectedHtml.includes('data-rating="5"'), 'collected status page shows rating state');
@@ -325,7 +322,7 @@ const eventCount = (orderId, type) =>
 
     const lookup6 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '6' } });
     ok(lookup6.status === 200 && (await lookup6.text()).includes('id="notifyStep"'), 'second customer lookup creates new tracking order');
-    const order6 = db.prepare('SELECT * FROM orders WHERE shop_id = ? AND display_number = 6').get(shop.id);
+    const order6 = await store.lookupOrder(shop.id, today, 6);
     await staff.request(`/staff/${slug}/orders/${order6.id}/cancel`, { method: 'POST' });
     statusApi = await getJson(`/api/orders/${order6.token}`);
     ok(statusApi.data.status === 'cancelled', 'cancelled tracking order status API');
@@ -354,7 +351,7 @@ const eventCount = (orderId, type) =>
       }
     });
     ok(themeEdit.status === 302 && (themeEdit.headers.get('location') || '').includes('ok=shop_updated'), 'admin sets Holy Smash theme');
-    const themedShop = db.prepare('SELECT * FROM shops WHERE id = ?').get(shop.id);
+    const themedShop = await store.getShopBySlug(slug);
     ok(themedShop.theme === 'holysmash', 'theme saved on shop');
     const themedLookup = await (await customer.request(`/s/${slug}`)).text();
     ok(themedLookup.includes('theme-holysmash') && themedLookup.includes('/brands/holy-smash/logo-red.png'), 'customer page uses Holy Smash theme and logo');
@@ -375,13 +372,11 @@ const eventCount = (orderId, type) =>
     console.error(error);
   } finally {
     if (shop) {
-      const fresh = db.prepare('SELECT * FROM shops WHERE id = ?').get(shop.id);
-      if (fresh) {
-        db.prepare('DELETE FROM events WHERE shop_id = ?').run(fresh.id);
-        db.prepare('DELETE FROM push_subscriptions WHERE shop_id = ?').run(fresh.id);
-        db.prepare('DELETE FROM orders WHERE shop_id = ?').run(fresh.id);
-        db.prepare('DELETE FROM shops WHERE id = ?').run(fresh.id);
-        console.log(`Cleaned up ${fresh.slug}`);
+      try {
+        await store.deleteShopCascade(shop.id);
+        console.log(`Cleaned up ${shop.slug} (Firestore)`);
+      } catch (error) {
+        console.error('Cleanup failed:', error.message);
       }
     }
     console.log(`\n${checks - failures}/${checks} checks passed`);

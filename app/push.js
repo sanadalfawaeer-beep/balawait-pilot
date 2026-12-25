@@ -5,17 +5,17 @@ const {
   getSetting,
   setSetting,
   listPushSubscriptions,
-  deletePushSubscriptionByEndpoint
+  deletePushSubscription
 } = require('./db');
 
 const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:hello@balawait.jo';
 
-function getVapidKeys() {
+async function getVapidKeys() {
   const envPublic = String(process.env.VAPID_PUBLIC_KEY || '').trim();
   const envPrivate = String(process.env.VAPID_PRIVATE_KEY || '').trim();
   if (envPublic && envPrivate) return { publicKey: envPublic, privateKey: envPrivate };
 
-  const stored = getSetting('vapid_keys');
+  const stored = await getSetting('vapid_keys');
   if (stored) {
     try {
       const parsed = JSON.parse(stored);
@@ -24,14 +24,14 @@ function getVapidKeys() {
   }
 
   const keys = webpush.generateVAPIDKeys();
-  setSetting('vapid_keys', JSON.stringify(keys));
+  await setSetting('vapid_keys', JSON.stringify(keys));
   return keys;
 }
 
 let configuredKey = '';
 
-function configure() {
-  const keys = getVapidKeys();
+async function configure() {
+  const keys = await getVapidKeys();
   const fingerprint = `${keys.publicKey}:${keys.privateKey}`;
   if (configuredKey !== fingerprint) {
     webpush.setVapidDetails(SUBJECT, keys.publicKey, keys.privateKey);
@@ -40,17 +40,17 @@ function configure() {
   return keys;
 }
 
-function getPublicKey() {
-  return configure().publicKey;
+async function getPublicKey() {
+  return (await configure()).publicKey;
 }
 
 async function sendReadyPush(order, shop) {
   if (!order || !order.token) return;
-  const subscriptions = listPushSubscriptions(order.id);
+  const subscriptions = await listPushSubscriptions(order.id);
   if (!subscriptions.length) return;
 
   try {
-    configure();
+    await configure();
   } catch (error) {
     console.warn('push configure failed:', error.message);
     return;
@@ -75,7 +75,7 @@ async function sendReadyPush(order, shop) {
         const status = error && error.statusCode;
         if (status === 404 || status === 410) {
           try {
-            deletePushSubscriptionByEndpoint(row.endpoint);
+            await deletePushSubscription(row.id);
           } catch {}
         } else {
           console.warn('push send failed:', status || (error && error.message));
