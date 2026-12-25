@@ -1207,3 +1207,26 @@ html[lang="en"] .theme-holysmash .rating-thanks { font-family: 'Anton', 'Archivo
   border-color: rgba(255, 255, 255, .5);
 }
 html[lang="en"] .status-card.is-ready .alert-pill { font-family: 'Archivo', 'Segoe UI', sans-serif; }
+
+/* ---------- Order number chip on the rating screen ---------- */
+
+.rating-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(251, 243, 226, .45);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+html[lang="en"] .rating-order { font-family: 'Archivo', 'Segoe UI', sans-serif; }
+
+.ready-number-label {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(251, 243, 226, .72);
+}

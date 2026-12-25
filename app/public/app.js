@@ -30,33 +30,67 @@
     return ctx;
   }
 
-  function playTone(ctx, freq, delay, duration, gainValue = 0.12, type = 'sine') {
+  function createLoudBus(ctx, boost = 2.6) {
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -22;
+      comp.knee.value = 18;
+      comp.ratio.value = 10;
+      comp.attack.value = 0.002;
+      comp.release.value = 0.18;
+      const master = ctx.createGain();
+      master.gain.value = boost;
+      master.connect(comp);
+      comp.connect(ctx.destination);
+      return master;
+    } catch {
+      return ctx.destination;
+    }
+  }
+
+  function playTone(ctx, freq, delay, duration, gainValue = 0.12, type = 'sine', destination = null) {
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const t0 = ctx.currentTime + delay;
+    const level = Math.max(0.001, gainValue);
     osc.type = type;
     osc.frequency.value = freq;
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(gainValue, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(level, t0 + 0.015);
+    gain.gain.setValueAtTime(level, t0 + duration * 0.72);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(destination || ctx.destination);
     osc.start(t0);
     osc.stop(t0 + duration + 0.03);
   }
 
   function playCustomerChime(ctx) {
-    // Clear, repeating four-note ring designed to cut through restaurant noise on phone speakers.
-    playTone(ctx, 987.77, 0, 0.24, 0.28, 'triangle');
-    playTone(ctx, 1318.51, 0.17, 0.26, 0.28, 'triangle');
-    playTone(ctx, 987.77, 0.36, 0.24, 0.26, 'triangle');
-    playTone(ctx, 1318.51, 0.53, 0.42, 0.3, 'triangle');
-    playTone(ctx, 1975.53, 0.53, 0.42, 0.1, 'sine');
+    // Loud, layered ring (body + bright octave) through a compressor so it cuts through restaurant noise.
+    const bus = createLoudBus(ctx, 2.8);
+    const notes = [
+      [987.77, 0.0, 0.2, 0.5],
+      [1318.51, 0.14, 0.2, 0.5],
+      [987.77, 0.31, 0.2, 0.48],
+      [1318.51, 0.45, 0.2, 0.5],
+      [987.77, 0.68, 0.2, 0.52],
+      [1318.51, 0.82, 0.2, 0.52],
+      [987.77, 0.99, 0.22, 0.5],
+      [1318.51, 1.13, 0.58, 0.56]
+    ];
+    notes.forEach(([freq, delay, duration, gain]) => {
+      playTone(ctx, freq, delay, duration, gain, 'triangle', bus);
+      playTone(ctx, freq / 2, delay, duration, gain * 0.42, 'square', bus);
+      playTone(ctx, freq * 2, delay, duration * 0.85, gain * 0.22, 'sine', bus);
+    });
   }
 
   function playEnableChime(ctx) {
-    playTone(ctx, 783.99, 0, 0.18, 0.22, 'triangle');
-    playTone(ctx, 1046.5, 0.13, 0.3, 0.24, 'triangle');
+    const bus = createLoudBus(ctx, 2.0);
+    playTone(ctx, 783.99, 0, 0.2, 0.42, 'triangle', bus);
+    playTone(ctx, 783.99, 0, 0.2, 0.16, 'square', bus);
+    playTone(ctx, 1046.5, 0.14, 0.34, 0.48, 'triangle', bus);
+    playTone(ctx, 1046.5, 0.14, 0.34, 0.18, 'square', bus);
   }
 
   function playStaffChime(ctx) {
@@ -122,7 +156,7 @@
       status_collected: 'تم التسليم',
       status_cancelled: 'ملغي',
       title_active: 'طلبك #{n} — BalaWait',
-      title_ready: '✓ طلبك جاهز — BalaWait',
+      title_ready: '✓ طلبك #{n} جاهز — BalaWait',
       title_rating: 'قيّم تجربتك — BalaWait',
       title_cancelled: 'تم إلغاء الطلب — BalaWait',
       ready_title: 'طلبك جاهز',
@@ -131,7 +165,6 @@
       collected_sub: 'شكراً لزيارتك — قيّم تجربتك',
       cancelled_title: 'تم إلغاء الطلب',
       cancelled_sub: 'احكي مع الموظف إذا في أي سؤال',
-      tip_ios: 'على الآيفون: الصوت يشتغل طول ما الصفحة مفتوحة (الاهتزاز غير مدعوم في سفاري). لإشعارات لما تكون الصفحة مسكّرة: أضف الصفحة للشاشة الرئيسية من زر المشاركة ← «إضافة إلى الشاشة الرئيسية».',
       tip_insecure: 'إشعارات المتصفح تحتاج اتصال آمن (HTTPS) — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح رابط الموقع الآمن للإشعارات.',
       tip_inapp: 'إشعارات المتصفح ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
       tip_unsupported: 'هذا المتصفح ما بيدعم إشعارات المتصفح — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
@@ -159,7 +192,7 @@
       status_collected: 'Picked up',
       status_cancelled: 'Cancelled',
       title_active: 'Order #{n} — BalaWait',
-      title_ready: '✓ Your order is ready — BalaWait',
+      title_ready: '✓ Order #{n} is ready — BalaWait',
       title_rating: 'Rate your visit — BalaWait',
       title_cancelled: 'Order cancelled — BalaWait',
       ready_title: 'Your order is ready',
@@ -168,7 +201,6 @@
       collected_sub: 'Thanks for visiting — rate your experience',
       cancelled_title: 'Order cancelled',
       cancelled_sub: 'Please ask the staff if you have any questions',
-      tip_ios: "On iPhone: sound works while this page is open (vibration isn't supported in Safari). For notifications when the page is closed, add it to your Home Screen: Share → “Add to Home Screen”.",
       tip_insecure: "Browser notifications need a secure (HTTPS) connection — sound and vibration work while the page is open. Open the site's HTTPS link for notifications.",
       tip_inapp: "Browser notifications don't work inside apps like WhatsApp or Instagram — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
       tip_unsupported: "This browser doesn't support browser notifications — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
@@ -237,7 +269,6 @@
   }
 
   const TIP_KEYS = {
-    'ios-tab': 'tip_ios',
     insecure: 'tip_insecure',
     'in-app': 'tip_inapp',
     unsupported: 'tip_unsupported',
@@ -661,7 +692,7 @@
       if (readyTitle) readyTitle.textContent = tr('ready_title');
       if (readySub) readySub.textContent = tr('ready_sub');
       if (readyNumber) readyNumber.textContent = `#${card.dataset.displayNumber || ''}`;
-      document.title = tr('title_ready');
+      document.title = tr('title_ready', { n: card.dataset.displayNumber || '' });
       if (soundEnabled && audioUnlocked) startReadyAlert();
     }
 

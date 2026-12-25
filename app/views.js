@@ -175,6 +175,7 @@ const CUSTOMER_T = {
     ready_stop_btn: 'إيقاف الصوت',
     cancelled_title: 'تم إلغاء الطلب',
     cancelled_sub: 'احكي مع الموظف إذا في أي سؤال',
+    rating_order: 'طلب',
     rating_title: 'كيف كانت تجربتك؟',
     rating_sub: 'قيّم تجربتك في {shop} — رأيك يفرق.',
     rating_hint_redirect: 'بعد التقييم رح نوديك على صفحة المحل على جوجل مابس',
@@ -183,7 +184,7 @@ const CUSTOMER_T = {
     rating_open_google: 'افتح صفحة المحل على جوجل مابس',
     rating_aria: 'التقييم من 1 إلى 5',
     rating_star_aria: '{n} من 5',
-    title_ready: 'طلبك جاهز — {shop}',
+    title_ready: '✓ طلبك #{number} جاهز — {shop}',
     title_collected: 'قيّم تجربتك — {shop}',
     title_cancelled: 'تم إلغاء الطلب — {shop}',
     err_rate: 'محاولات كثيرة. جرّب بعد شوي.',
@@ -191,14 +192,13 @@ const CUSTOMER_T = {
     err_cancelled: 'هذا الطلب ملغي — احكي مع الموظف.',
     err_server: 'صار خطأ. جرّب مرة ثانية.',
     err_lookup: 'ما لقينا طلب بهذا الرقم اليوم. تأكد من الرقم أو اسأل الموظف.',
-    tip_ios: 'على الآيفون: الصوت يشتغل طول ما الصفحة مفتوحة (الاهتزاز غير مدعوم في سفاري). لإشعارات لما تكون الصفحة مسكّرة: أضف الصفحة للشاشة الرئيسية من زر المشاركة ← «إضافة إلى الشاشة الرئيسية».',
     tip_insecure: 'إشعارات المتصفح تحتاج اتصال آمن (HTTPS) — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح رابط الموقع الآمن للإشعارات.',
     tip_inapp: 'إشعارات المتصفح ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
     tip_unsupported: 'هذا المتصفح ما بيدعم إشعارات المتصفح — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
     tip_denied: 'إشعارات المتصفح محظورة لهذا الموقع — الصوت والاهتزاز بيشتغلوا طول ما الصفحة مفتوحة. للسماح: اضغط أيقونة القفل جنب الرابط ← الإشعارات ← سماح.',
     tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح الإشعارات. الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.',
     tip_push_failed: 'إشعارات النظام ما اشتغلت — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.',
-    push_ready_title: 'طلبك جاهز ☕',
+    push_ready_title: 'طلبك #{number} جاهز ☕',
     push_ready_body: 'طلب #{number} من {shop} جاهز — تفضل عالكاونتر',
     push_welcome_title: 'التنبيهات مفعّلة ✓',
     push_welcome_body: 'رح نوصلك إشعار أول ما طلب #{number} يجهز.'
@@ -237,6 +237,7 @@ const CUSTOMER_T = {
     ready_stop_btn: 'Stop sound',
     cancelled_title: 'Order cancelled',
     cancelled_sub: 'Please ask the staff if you have any questions',
+    rating_order: 'Order',
     rating_title: 'How was your experience?',
     rating_sub: 'Rate your experience at {shop} — your feedback matters.',
     rating_hint_redirect: "After you rate, we'll take you to the restaurant's Google Maps page.",
@@ -245,7 +246,7 @@ const CUSTOMER_T = {
     rating_open_google: 'Open the restaurant on Google Maps',
     rating_aria: 'Rating from 1 to 5',
     rating_star_aria: '{n} of 5',
-    title_ready: 'Your order is ready — {shop}',
+    title_ready: '✓ Order #{number} is ready — {shop}',
     title_collected: 'Rate your visit — {shop}',
     title_cancelled: 'Order cancelled — {shop}',
     err_rate: 'Too many attempts. Please try again shortly.',
@@ -253,14 +254,13 @@ const CUSTOMER_T = {
     err_cancelled: 'This order was cancelled — please ask the staff.',
     err_server: 'Something went wrong. Please try again.',
     err_lookup: "We couldn't find an order with that number today. Check the number or ask the staff.",
-    tip_ios: "On iPhone: sound works while this page is open (vibration isn't supported in Safari). For notifications when the page is closed, add it to your Home Screen: Share → “Add to Home Screen”.",
     tip_insecure: "Browser notifications need a secure (HTTPS) connection — sound and vibration work while the page is open. Open the site's HTTPS link for notifications.",
     tip_inapp: "Browser notifications don't work inside apps like WhatsApp or Instagram — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
     tip_unsupported: "This browser doesn't support browser notifications — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
     tip_denied: 'Browser notifications are blocked for this site — sound and vibration still work while the page is open. To allow them: tap the lock icon in the address bar → Notifications → Allow.',
     tip_dismissed: 'Please tap “Allow” when the browser asks for notifications. Sound and vibration work while the page is open either way.',
     tip_push_failed: "System notifications didn't work — sound and vibration still work while the page is open.",
-    push_ready_title: 'Your order is ready ☕',
+    push_ready_title: 'Order #{number} is ready ☕',
     push_ready_body: 'Order #{number} at {shop} is ready — pick it up at the counter.',
     push_welcome_title: 'Notifications are on ✓',
     push_welcome_body: "We'll notify you as soon as order #{number} is ready."
@@ -442,6 +442,7 @@ const statusCardSection = (shop, order, lang = 'ar') => {
       <div id="readyPanel" class="ready-panel">
         <div class="ready-check">${ready.check}</div>
         <h2 id="readyTitle">${ready.title}</h2>
+        <div class="ready-number-label">${ct(l, 'order_number')}</div>
         <div class="ready-number">#${number}</div>
         <p id="readySub">${ready.sub}</p>
         ${isCancelled ? '' : `
@@ -454,6 +455,7 @@ const statusCardSection = (shop, order, lang = 'ar') => {
       </div>
 
       <div id="ratingPanel" class="rating-panel">
+        <div class="rating-order">${esc(ct(l, 'rating_order'))} <bdi dir="ltr">#${number}</bdi></div>
         <div class="rating-badge" aria-hidden="true">★</div>
         <h2 id="ratingTitle">${ct(l, 'rating_title')}</h2>
         <p id="ratingSub">${esc(ct(l, 'rating_sub', { shop: shopName(shop, l) }))}</p>
@@ -480,7 +482,7 @@ const customerStatusPage = (shop, order, { lang = 'ar', next = '/' } = {}) => {
     : isCollected
       ? ct(l, 'title_collected', { shop: name })
       : isReady
-        ? ct(l, 'title_ready', { shop: name })
+        ? ct(l, 'title_ready', { number: Number(order.display_number), shop: name })
         : ct(l, 'title_order', { number: Number(order.display_number), shop: name });
   return layout({
     title: pageTitle,

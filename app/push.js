@@ -57,7 +57,7 @@ function buildPayload(order, shop, kind) {
   const shopLabel = lang === 'en' && shop.name_en ? shop.name_en : shop.name_ar;
   const icon = iconFor(shop);
   const isWelcome = kind === 'welcome';
-  const title = views.ct(lang, isWelcome ? 'push_welcome_title' : 'push_ready_title');
+  const title = views.ct(lang, isWelcome ? 'push_welcome_title' : 'push_ready_title', isWelcome ? null : { number });
   const body = views.ct(lang, isWelcome ? 'push_welcome_body' : 'push_ready_body', isWelcome
     ? { number }
     : { number, shop: shopLabel });

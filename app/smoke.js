@@ -222,6 +222,7 @@ async function getJson(pathname, headers = {}) {
     const statusHtml = await statusPage.text();
     ok(statusPage.status === 200 && statusHtml.includes('data-status="preparing"'), 'status page loads');
     ok(statusHtml.includes('id="ratingPanel"') && statusHtml.includes('class="stars"') && statusHtml.includes('data-review-url'), 'status page includes rating panel and Google URL');
+    ok(statusHtml.includes('class="rating-order"') && statusHtml.includes('طلب <bdi dir="ltr">#5</bdi>'), 'rating screen shows the order number');
     ok(statusHtml.includes('id="replayAlertBtn"') && statusHtml.includes('id="stopAlertBtn"'), 'ready screen includes ring-again and stop-sound controls');
     ok(statusHtml.includes('data-eta-value') && statusHtml.includes('data-ready-at'), 'status page includes ETA display');
     ok(!statusHtml.includes('هذا طلبك؟') && !statusHtml.includes('order-items'), 'status page has no order summary');
@@ -246,6 +247,8 @@ async function getJson(pathname, headers = {}) {
     const sw = await fetch(`${BASE}/sw.js`);
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification') && swText.includes('data.icon') && swText.includes('vibrate'), 'service worker served with icon and vibration options');
+    const appJsText = await (await fetch(`${BASE}/app.js`)).text();
+    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية'), 'client alerts use the boosted chime and show no Home Screen install tip');
 
     /* ---------- Invalid lookup numbers ---------- */
 
@@ -363,7 +366,7 @@ async function getJson(pathname, headers = {}) {
     const enNotifyAgain = await (await english.request(`/o/${order7.token}?step=notify`)).text();
     ok(enNotifyAgain.includes('id="notifyStep"') && enNotifyAgain.includes('Allow sound & vibration'), 'reopening notify step keeps selected language');
     const enStatusHtml = await (await english.request(`/o/${order7.token}`)).text();
-    ok(enStatusHtml.includes('<html lang="en" dir="ltr">') && enStatusHtml.includes('Estimated time') && enStatusHtml.includes('How was your experience?') && enStatusHtml.includes('Open the restaurant on Google Maps'), 'English status page renders');
+    ok(enStatusHtml.includes('<html lang="en" dir="ltr">') && enStatusHtml.includes('Estimated time') && enStatusHtml.includes('How was your experience?') && enStatusHtml.includes('Open the restaurant on Google Maps') && enStatusHtml.includes('Order <bdi dir="ltr">#7</bdi>'), 'English status page renders with order number on the rating screen');
     ok(enStatusHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}`)}`), 'status page language toggle keeps the order token');
 
     const switchAr = await english.request(`/lang/ar?next=${encodeURIComponent(`/s/${slug}`)}`);
