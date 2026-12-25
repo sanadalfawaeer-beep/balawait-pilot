@@ -1,0 +1,22 @@
+name = "dorakqr"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+preview_urls = false
+
+routes = [
+  { pattern = "dorakqr.com/*", zone_id = "e8dfa1e2d98d980a5dbe9c7fa95fdf25" },
+  { pattern = "www.dorakqr.com/*", zone_id = "e8dfa1e2d98d980a5dbe9c7fa95fdf25" }
+]
+
+[assets]
+directory = "../app/public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "balawait-db"
+database_id = "60b55ecf-cd3f-4425-b413-9cb2d93fdb33"
+
+[vars]
+VAPID_SUBJECT = "https://dorakqr.com"
+PUBLIC_BASE_URL = "https://dorakqr.com"

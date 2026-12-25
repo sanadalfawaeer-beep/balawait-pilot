@@ -10,26 +10,40 @@ No order summary, no seller order creation, no POS replacement.
 
 ---
 
-## Live HTTPS — Netlify
+## Live HTTPS — Cloudflare Workers + D1 ($0)
 
-**https://dorakqr.netlify.app** — Netlify project **`dorakqr`** (site ID `9732a917-542d-40e9-b5ad-792ccf0b2806`, new Netlify account) serving static assets from the CDN and all dynamic routes through one function (`app/netlify/functions/api.js`, wrapped with `serverless-http`).
+**https://dorakqr.com** — Cloudflare Worker **`dorakqr`** (account `5ceb2a2ce724b5510d40e22180fd8ae6`, worker URL `dorakqr.sanadalfawaeer.workers.dev`) attached to the `dorakqr.com` zone (`e8dfa1e2d98d980a5dbe9c7fa95fdf25`, nameservers `nicolas.ns.cloudflare.com` + `stephane.ns.cloudflare.com`, Cloudflare Free plan) through Workers routes for `dorakqr.com/*` and `www.dorakqr.com/*`. `www.dorakqr.com` 301-redirects to the apex inside the Worker.
 
-- Customer (Holy Smash): https://dorakqr.netlify.app/s/holy-smash
-- Staff chooser: https://dorakqr.netlify.app/staff → pick **هولي سماش برجر** (PIN `1234`)
-- Admin: https://dorakqr.netlify.app/admin (`ADMIN_PASSWORD` set in Netlify env)
-- Deploy: `npx netlify-cli@latest deploy --build --prod --skip-functions-cache`
-- Site env (production, set via CLI): `FIREBASE_SERVICE_ACCOUNT` (secret JSON), `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL=https://dorakqr.com`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `NODE_ENV=production`.
-- `web-push` is pinned to **3.6.7** (CommonJS) because Netlify Functions' Node runtime cannot `require()` the ESM-only 4.x package.
-- `netlify.toml` uses repo-root-relative paths: `publish = "app/public"`, `functions = "app/netlify/functions"`, `command = "npm install --prefix app"`, and redirects `/*` → `/.netlify/functions/api/:splat` (static files win before the redirect).
-- The old Render service `srv-dcmq285g1s2s73aelqr0` has been deleted.
+- Customer (Holy Smash): https://dorakqr.com/s/holy-smash
+- Staff chooser: https://dorakqr.com/staff → pick **هولي سماش برجر** (PIN `1234`)
+- Admin: https://dorakqr.com/admin (password in `ADMIN_PASSWORD` Worker secret)
+- Health: https://dorakqr.com/health
+- Static assets (`/styles.css`, `/app.js`, `/sw.js`, icons, brand images) are served from `app/public` by Cloudflare Workers Static Assets from the CDN edge — they do not invoke the Worker and do not count toward the Worker request quota.
+- Dynamic HTML, API, manifests, QR SVGs and redirects run in the Worker (`worker/src/index.js`, Hono) with `worker/src/db.js` (D1 data layer) and `worker/src/push.js` (`@block65/webcrypto-web-push`, RFC 8291 `aes128gcm` + VAPID over Web Crypto, works in the Workers runtime).
+- **Database:** **Cloudflare D1** (SQLite) database `balawait-db`, ID `60b55ecf-cd3f-4425-b413-9cb2d93fdb33`, region WEUR. Schema in `worker/schema.sql` (tables: `shops`, `orders`, `events`, `daily_stats`, `push_subscriptions`, `settings`). All state — shops, orders, events, daily counters, push subscriptions, VAPID keys — persists in D1.
+- **Worker config** (`worker/wrangler.toml`): D1 binding `DB`, vars `PUBLIC_BASE_URL=https://dorakqr.com` and `VAPID_SUBJECT=https://dorakqr.com`; secrets `SESSION_SECRET`, `ADMIN_PASSWORD`. VAPID keys are generated once with Web Crypto and stored in D1 `settings` (`vapid_keys`), unless `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` secrets are set.
+- **Deploy:** `cd worker; npx wrangler deploy`. First-time DB setup: `npx wrangler d1 execute balawait-db --remote --file=schema.sql`. Secrets: `npx wrangler secret put SESSION_SECRET` and `npx wrangler secret put ADMIN_PASSWORD`.
+- **Why Cloudflare for the pilot:** Workers Free gives **100,000 requests/day** (static CDN assets excluded), D1 Free gives **5M row reads/day, 100k row writes/day, 5 GB storage** — no daily quota cliff at café volume and no card required. If the pilot ever outgrows Free, Workers Paid is a flat **$5/month** (10M requests/month, D1 included), still far from usage-based Firestore Blaze billing.
+- **DNS note:** `dorakqr.com` now uses Cloudflare nameservers set at Namecheap. The Worker is attached as zone routes on the existing proxied DNS records for apex and `www` (Cloudflare Universal SSL must finish issuing on a new zone before HTTPS serves the Worker).
 
-**Custom domain `dorakqr.com` — pending release:** the domain is still registered to the old Netlify account (site `48368a83-70ae-47c3-8b21-729d5833b61d`) and its DNS still uses old Netlify nameservers (`dns1-4.p08.nsone.net`), so the new account cannot claim it (`custom_domain is owned by another account`). Once the old account removes the domain (or Netlify support releases it after TXT ownership verification), attach it to the new `dorakqr` site and point Namecheap DNS at Netlify. The old static DorakQR landing page is on that old account and is not touched by the new deployment.
-
-**Database:** **Google Firestore** (Firebase/GCP project `balawait-pilot`, region `eur3`, Native mode). All data — shops, orders, daily counters, push subscriptions, VAPID settings — persists in Firestore across function cold starts and deploys. Spark free-tier limits (50k reads / 20k writes per day) apply; see *Firestore read/write optimizations* below. Enable Blaze billing for production reliability — at one-café volume the bill is typically $0–1/month.
+**Legacy / fallback stack (not production):** the earlier Netlify site `dorakqr.netlify.app` + Google Firestore (project `balawait-pilot`, Spark tier) and the Node/Express app in `app/` remain in the repo for reference. Firestore Spark's daily quota was exhausted during testing, which is why production moved to Workers + D1. The legacy deploy command was `npx netlify-cli@latest deploy --build --prod --skip-functions-cache` with env `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD`; `web-push` is pinned to 3.6.7 (CommonJS) for Netlify Functions.
 
 ## Run it locally
 
-Requires the Firebase service-account key (gitignored at `C:\Users\user\balawait\firebase-service-account.json`) passed explicitly through env — either `FIREBASE_SERVICE_ACCOUNT` (full JSON) or `GOOGLE_APPLICATION_CREDENTIALS` (path to the file). The app no longer reads a hard-coded local key path, so Netlify's function bundler cannot trace and upload the secret file.
+### Cloudflare Worker + D1 (production code path)
+
+```powershell
+cd worker
+npm install
+npx wrangler d1 execute balawait-db --local --file=schema.sql   # first time / after resetting local state
+npx wrangler dev --port 8787
+```
+
+Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (89 checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
+
+### Legacy Node/Express + Firestore app
+
+Requires the Firebase service-account key (gitignored at `C:\Users\user\balawait\firebase-service-account.json`) passed explicitly through env — either `FIREBASE_SERVICE_ACCOUNT` (full JSON) or `GOOGLE_APPLICATION_CREDENTIALS` (path to the file).
 
 ```powershell
 $env:GOOGLE_APPLICATION_CREDENTIALS = "C:\Users\user\balawait\firebase-service-account.json"
@@ -47,18 +61,18 @@ Open `http://localhost:3000`. For the Firestore emulator instead of production d
 | `/s/holy-smash` | Holy Smash customer QR landing page |
 | `/staff/holy-smash` | Holy Smash iPad board — PIN `1234` (change it) |
 | `/stand/holy-smash` | Printable A6 QR stand |
-| `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) with 3 sample orders |
-| `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; default password `balawait-admin` |
+| `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) — legacy Firestore seed/demo only; production D1 seeds only Holy Smash |
+| `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; password from `ADMIN_PASSWORD` secret |
 | `/o/{token}` | Customer ETA / ready / rating page |
 | `/api/staff/{slug}/board` | Live board fragments (4 s polling while visible, `?since=version` returns lightweight `unchanged` unless orders changed, immediate on focus, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
 
-`npm run seed` creates two shops in Firestore (project `balawait-pilot`):
+The Worker seeds the pilot shop automatically on first request (`ensurePilotShop` in `worker/src/db.js`):
 
-- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google link set to the restaurant's direct Google Maps place page (`https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...`). No fake orders.
-- **`rabieh`** — demo café with #1 preparing, #2 ready, #3 collected.
+- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary — change it), ETA **8 min**, `holysmash` theme, Google link set to the restaurant's direct Google Maps place page (`https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...`). No fake orders.
+- The legacy Node app's `npm run seed` creates `holy-smash` plus demo café **`rabieh`** with 3 sample orders in Firestore.
 
 ---
 
@@ -118,6 +132,21 @@ Uses the shop's **default ETA** (`default_eta_min`, editable in `/admin`) copied
 
 ## Verify
 
+### Cloudflare Worker + D1 (production code path)
+
+With `wrangler dev --port 8787` running locally, or against production with `BASE_URL=https://dorakqr.com`:
+
+```powershell
+cd worker
+$env:BASE_URL = "http://127.0.0.1:8787"
+$env:PUBLIC_BASE_URL = "http://localhost:8787"
+node smoke.js
+```
+
+**89/89 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend) — health/runtime, static CSS/app.js/service worker, pilot shop seed/theme/manifest, Holy Smash Google Maps place URL migration, admin login/create/edit/delete + invalid Google URL rejection, QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
+
+### Legacy Node + Firestore app
+
 With the server running:
 
 ```bash
@@ -133,7 +162,8 @@ npm run smoke
 
 ```
 balawait/
-  app/          Node 24 + Express 5 + @google-cloud/firestore + web-push app (no build step)
+  worker/       Cloudflare Worker + D1 production backend (Hono, wrangler.toml, schema.sql, smoke.js)
+  app/          shared views.js + static assets (app/public), and legacy Node 24 + Express 5 + Firestore app
   research/
     holy-smash-brief.md        public brand/menu info + dry-run checklist for the pilot shop
     smart-pager-competitor.md  Smart Pager (Jaber Group, 99Grill, Mecca St) teardown
@@ -147,7 +177,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 ## Before the pilot
 
 1. Replace the temporary **PIN** for `holy-smash` in `/admin`; confirm the Arabic/English brand names, the ETA, and that the Google link opens the restaurant's Google Maps place page directly (currently the canonical place URL `https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...` — swap in a Google Business Profile review link `https://g.page/r/.../review` from the manager if he prefers).
-2. Netlify site `dorakqr` is live at `https://dorakqr.netlify.app` with the production env vars listed above. After `dorakqr.com` is released from the old Netlify account: add it as the custom domain on the new site, point Namecheap DNS to Netlify, and verify HTTPS at `https://dorakqr.com`. After DNS moves, push subscriptions from the old Render origin do not carry over (new origin needs new subscriptions).
+2. Live production is **https://dorakqr.com** on Cloudflare Workers + D1 (HTTPS + `www` → apex redirect verified). Push subscriptions are per origin, so customers must subscribe on the live origin; old Render/Netlify test subscriptions do not carry over. If a local network still resolves the old Netlify IPs, flush DNS or wait for the cached nameserver delegation TTL (≤ 1 h) / reboot the router.
 3. Test on the manager's iPad (Safari → Add to Home Screen) and on customer phones (Android + iPhone).
 4. Get the **POS name/vendor** (no replacement — only for order-number validation and real ETA later) and ask whether he knows Smart Pager at 99Grill.
 5. Confirm the final logo/brand colours (the current theme already uses the official Holy Smash red/cream/logo).
@@ -160,10 +190,11 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - Customer and staff UIs are Arabic-first with an English toggle; `/admin` remains English-only.
 - In-page sound + vibration require the order page to stay open (screen wake lock is held while visible). If the page is closed/backgrounded, only Web Push can deliver the ready alert (Android Chrome, desktop, iPhone Home Screen web app).
 - iPhone Safari tabs cannot receive background Web Push and iOS Safari has no vibration API — sound + full-screen alert work while the page is open. Background notifications on iPhone require adding the page to the Home Screen (iOS 16.4+), but the customer UI no longer shows an install tip. In-app browsers (WhatsApp/Instagram) and non-HTTPS links show a short tip; sound still works while the page is open.
-- One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.
-- Firestore is on the free Spark tier; when its daily quota is exhausted, functions return `500` with `RESOURCE_EXHAUSTED: Quota exceeded` until midnight Pacific Time. Firestore security rules are not used because all access is server-side via the service account. For production, upgrading the project to Blaze is recommended.
+- One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits (per Worker isolate, not global).
+- **Cloudflare free-tier limits:** Workers Free allows **100,000 dynamic requests/day** (static assets served from CDN do not count); D1 Free allows **5M row reads/day, 100k row writes/day, 5 GB storage**. Even at 150–250 orders/day the polling design (customer 5 s, staff 4 s with versioned `since` polls that read one counter row when unchanged, 30 s shop cache) fits comfortably. Above that, Workers Paid is a flat **$5/month** (10M requests/month, D1 included) — no per-read billing surprise. In-memory rate limits and the per-isolate shop cache reset on cold starts; D1 is the source of truth.
+- **Legacy Firestore:** still on the free Spark tier; when its 50k reads/day quota is exhausted, legacy Netlify functions return `500` until midnight Pacific. Production no longer depends on it.
 
-## Firestore read/write optimizations (kept under Spark limits)
+## Legacy Firestore read/write optimizations (kept under Spark limits; production uses D1)
 
 - **Shop cache:** `getShopById` caches each shop for 30 s per function instance (`SHOP_CACHE_TTL_MS`, set to `0` in smoke tests to avoid cross-process staleness); admin edits invalidate/refresh it.
 - **Versioned staff board polling:** every order mutation bumps `board_version` in the day's `daily_stats` doc. `/api/staff/{slug}/board?since=N` reads only that counter doc and returns `{unchanged:true}` when nothing changed; today's orders are re-read only when the version differs. Stats are computed from the same orders query (no duplicate query). The staff page embeds `data-board-version` so even the first poll is cheap.
