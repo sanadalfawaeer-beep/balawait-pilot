@@ -211,6 +211,8 @@ async function deleteShopCascade(env, shopId) {
     env.DB.prepare('DELETE FROM events WHERE shop_id = ?').bind(id),
     env.DB.prepare('DELETE FROM orders WHERE shop_id = ?').bind(id),
     env.DB.prepare('DELETE FROM daily_stats WHERE shop_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM daily_logs WHERE shop_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM subscriptions WHERE shop_id = ?').bind(id),
     env.DB.prepare('DELETE FROM shops WHERE id = ?').bind(id)
   ]);
   invalidateShopCache(id);
@@ -664,6 +666,35 @@ async function setAdminPassword(env, password) {
   return true;
 }
 
+/* ---------- Restaurant subscriptions (admin subscription manager) ---------- */
+
+const SUBSCRIPTION_STATUSES = ['trial', 'active', 'paused', 'cancelled'];
+
+async function getSubscription(env, shopId) {
+  return (await first(env, 'SELECT * FROM subscriptions WHERE shop_id = ?', String(shopId))) || null;
+}
+
+async function listSubscriptions(env) {
+  return all(env, 'SELECT * FROM subscriptions');
+}
+
+async function setSubscription(env, shopId, { plan = '', status = 'trial', fee = 0, startedOn = null, renewsOn = null, notes = '' } = {}) {
+  const safeStatus = SUBSCRIPTION_STATUSES.includes(status) ? status : 'trial';
+  const safeFee = Math.max(0, Math.min(100000, Number(fee) || 0));
+  const now = nowIso();
+  await run(
+    env,
+    `INSERT INTO subscriptions (shop_id, plan, status, monthly_fee_jod, started_on, renews_on, notes, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(shop_id) DO UPDATE SET
+       plan = excluded.plan, status = excluded.status, monthly_fee_jod = excluded.monthly_fee_jod,
+       started_on = excluded.started_on, renews_on = excluded.renews_on, notes = excluded.notes, updated_at = excluded.updated_at`,
+    String(shopId), String(plan || '').slice(0, 60), safeStatus, safeFee,
+    startedOn || null, renewsOn || null, String(notes || '').slice(0, 300), now
+  );
+  return getSubscription(env, shopId);
+}
+
 /* ---------- Seed ---------- */
 
 const HOLY_SMASH_MAPS_URL = 'https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/data=!3m1!4b1!4m6!3m5!1s0x151ca1e85b23bd41:0x6dbff9829ad3edf9!8m2!3d31.9738477!4d35.8410213!16s%2Fg%2F11z9b0px7h?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D';
@@ -760,6 +791,10 @@ export {
   setSetting,
   verifyAdminPassword,
   setAdminPassword,
+  SUBSCRIPTION_STATUSES,
+  getSubscription,
+  listSubscriptions,
+  setSubscription,
   ensurePilotShop,
   seedDemo
 };

@@ -618,16 +618,19 @@ app.get('/admin', async (c) => {
   const lang = adminLang(c);
   if (!(await getAdminSession(c))) return c.html(views.adminLoginPage({ lang }));
   const date = db.businessDate();
-  const shops = await db.listShops(c.env);
+  const [shops, subscriptions] = await Promise.all([db.listShops(c.env), db.listSubscriptions(c.env)]);
+  const subByShop = new Map(subscriptions.map((sub) => [String(sub.shop_id), sub]));
   // Stats load once per admin page view (no polling) to stay inside the free D1 quota.
   const shopsWithStats = await Promise.all(shops.map(async (shop) => ({
     ...shop,
-    stats: await db.statsForShop(c.env, shop.id, date)
+    stats: await db.statsForShop(c.env, shop.id, date),
+    subscription: subByShop.get(String(shop.id)) || null
   })));
   const errorCode = String(c.req.query('err') || '');
-  const message = adminMsg(lang, String(c.req.query('ok') || ''));
+  const okCode = String(c.req.query('ok') || '');
+  const message = adminMsg(lang, okCode);
   const error = adminMsg(lang, errorCode);
-  return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, errorCode, lang }));
+  return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, errorCode, okCode, lang }));
 });
 
 app.post('/admin/login', async (c) => {
@@ -704,6 +707,39 @@ app.post('/admin/settings/password', async (c) => {
   }
   await db.setAdminPassword(c.env, next);
   return c.redirect('/admin?ok=password_changed', 302);
+});
+
+app.post('/admin/shops/:slug/subscription', async (c) => {
+  const body = await readBody(c);
+  adminLang(c, body);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
+  if (!shop) return c.redirect('/admin?err=not_found', 302);
+  const plan = String(body.plan || '').trim().slice(0, 60);
+  const status = String(body.status || '').trim();
+  const feeRaw = String(body.fee_jod == null ? '' : body.fee_jod).trim();
+  const fee = feeRaw === '' ? 0 : Number(feeRaw);
+  const startedOn = String(body.started_on || '').trim();
+  const renewsOn = String(body.renews_on || '').trim();
+  const notes = String(body.notes || '').trim().slice(0, 300);
+  const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (
+    !db.SUBSCRIPTION_STATUSES.includes(status) ||
+    !Number.isFinite(fee) || fee < 0 || fee > 100000 ||
+    (startedOn && !isDate(startedOn)) ||
+    (renewsOn && !isDate(renewsOn))
+  ) {
+    return c.redirect('/admin?err=subscription#subscriptions', 302);
+  }
+  await db.setSubscription(c.env, shop.id, {
+    plan,
+    status,
+    fee,
+    startedOn: startedOn || null,
+    renewsOn: renewsOn || null,
+    notes
+  });
+  return c.redirect('/admin?ok=subscription_updated#subscriptions', 302);
 });
 
 app.get('/admin/shops/:id/edit', async (c) => {

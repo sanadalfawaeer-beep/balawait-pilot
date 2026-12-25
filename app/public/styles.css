@@ -684,10 +684,38 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
 .admin-form .field--wide { grid-column: span 1; }
 .admin-form .field--full { grid-column: 1 / -1; }
 .admin-form .btn { justify-self: start; }
-.admin-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 16px; }
+.admin-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
 .admin-hero h1 { font-size: 30px; }
 .admin-hero .muted { font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+.admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.admin-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--cocoa);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .12s ease, border-color .12s ease;
+}
+.admin-tabs a:hover { background: var(--cream); border-color: var(--cobalt); color: var(--cobalt); }
+.admin-shell section[id] { scroll-margin-top: 92px; }
 .admin-shops { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.sub-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+.sub-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sub-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sub-title strong { font-size: 16px; }
+.admin-sub-summary { font-size: 12px; font-weight: 700; color: var(--green-ink); background: var(--green-soft); border: 1px solid #BBD8C5; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.admin-sub-form { gap: 10px; }
+.admin-sub-form .field--full > .btn { width: 100%; }
+.admin-form--stack { grid-template-columns: 1fr; max-width: 520px; }
+.admin-form--stack .field--full > .btn { width: 100%; }
+#create-shop, #shops, #subscriptions, #settings { scroll-margin-top: 92px; }
 .admin-shop-card {
   display: flex;
   gap: 16px;
@@ -863,6 +891,9 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
   .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .admin-card-actions .btn { flex: 1 1 auto; }
   .admin-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sub-grid { grid-template-columns: 1fr; }
+  .admin-tabs { gap: 6px; }
+  .admin-tabs a { padding: 4px 11px; font-size: 11px; }
 }
 
 /* Login / home */

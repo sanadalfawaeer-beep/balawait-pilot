@@ -179,10 +179,38 @@ async function follow(client, response, max = 4) {
       'pilot shop is protected from deletion and developer banner is gone'
     );
     ok(
-      adminHtml.includes('<dialog id="createShopDialog"') && adminHtml.includes('<dialog id="settingsDialog"') &&
-      adminHtml.includes('data-dialog-open="createShopDialog"') && adminHtml.includes('data-dialog-open="settingsDialog"') &&
-      !adminHtml.includes('id="create-shop"'),
-      'create shop and admin settings live in popup dialogs'
+      adminHtml.includes('<dialog id="createShopDialog"') && adminHtml.includes('data-dialog-open="createShopDialog"') &&
+      !adminHtml.includes('settingsDialog') && !adminHtml.includes('id="create-shop"') &&
+      adminHtml.includes('id="settings"') && adminHtml.includes('id="subscriptions"') &&
+      adminHtml.includes('href="#subscriptions"') && adminHtml.includes('href="#settings"'),
+      'create shop uses a popup; subscriptions and settings are inline panels'
+    );
+
+    const subBad = await admin.request(`/admin/shops/${slug}/subscription`, {
+      method: 'POST',
+      form: { plan: 'Growth', status: 'active', fee_jod: '-5', started_on: '', renews_on: '', notes: '' }
+    });
+    ok(subBad.status === 302 && subBad.headers.get('location') === '/admin?err=subscription#subscriptions', 'subscription manager rejects invalid fee');
+    const subSave = await admin.request(`/admin/shops/${slug}/subscription`, {
+      method: 'POST',
+      form: {
+        plan: 'Growth',
+        status: 'active',
+        fee_jod: '25',
+        started_on: '2026-12-01',
+        renews_on: '2027-01-01',
+        notes: 'Pilot plan'
+      }
+    });
+    ok(subSave.status === 302 && subSave.headers.get('location') === '/admin?ok=subscription_updated#subscriptions', 'subscription manager saves a restaurant subscription');
+    const adminSubHtml = await (await admin.request('/admin?ok=subscription_updated')).text();
+    ok(
+      adminSubHtml.includes('Subscription manager') && adminSubHtml.includes('Growth') &&
+      adminSubHtml.includes('value="25"') && adminSubHtml.includes('2027-01-01') &&
+      adminSubHtml.includes('Pilot plan') && adminSubHtml.includes('Subscription updated.') &&
+      adminSubHtml.includes('1 active') && adminSubHtml.includes('Monthly revenue: 25 JOD') &&
+      adminSubHtml.includes('Active · 25 JOD'),
+      'subscription panel shows saved plan, fee, dates and summary'
     );
 
     const adminAr = new Client();
@@ -192,7 +220,7 @@ async function follow(client, response, max = 4) {
     ok(
       switchArAdmin.status === 302 && adminArHtml.includes('<html lang="ar" dir="rtl">') &&
       adminArHtml.includes('المحلات') && adminArHtml.includes('طلبات اليوم') && adminArHtml.includes('حذف المحل') &&
-      adminArHtml.includes('كلمة مرور الإدارة'),
+      adminArHtml.includes('كلمة مرور الإدارة') && adminArHtml.includes('إدارة الاشتراكات') && adminArHtml.includes('حفظ الاشتراك'),
       'Arabic admin dashboard renders RTL labels'
     );
 

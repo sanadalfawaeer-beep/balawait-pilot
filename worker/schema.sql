@@ -84,3 +84,14 @@ CREATE TABLE IF NOT EXISTS daily_logs (
   closed_at TEXT NOT NULL,
   PRIMARY KEY (shop_id, business_date)
 );
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  shop_id TEXT PRIMARY KEY,
+  plan TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'trial',
+  monthly_fee_jod REAL NOT NULL DEFAULT 0,
+  started_on TEXT,
+  renews_on TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);

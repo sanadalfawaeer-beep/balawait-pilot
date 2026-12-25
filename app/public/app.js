@@ -1151,11 +1151,15 @@
       });
     });
     const errCode = new URLSearchParams(window.location.search).get('err') || '';
-    const openId = ['rate', 'password_current', 'password_short', 'password_match'].includes(errCode)
-      ? 'settingsDialog'
-      : ['shop', 'slug'].includes(errCode) ? 'createShopDialog' : null;
-    const autoDialog = openId ? document.getElementById(openId) : null;
-    if (autoDialog && typeof autoDialog.showModal === 'function') autoDialog.showModal();
+    if (['rate', 'password_current', 'password_short', 'password_match'].includes(errCode)) {
+      const settingsPanel = document.getElementById('settings');
+      if (settingsPanel && typeof settingsPanel.scrollIntoView === 'function') settingsPanel.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (['shop', 'slug'].includes(errCode)) {
+      const createDialog = document.getElementById('createShopDialog');
+      if (createDialog && typeof createDialog.showModal === 'function') createDialog.showModal();
+    }
   }
 
   /* ---------- Admin: copy link buttons ---------- */
