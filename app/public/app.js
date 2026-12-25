@@ -3,9 +3,17 @@
 (function () {
   /* ---------- Shared helpers ---------- */
 
+  function configureAudioSession() {
+    try {
+      // iOS Safari: treat alert tones like media playback so they can play with the ring/silent switch on.
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch {}
+  }
+
   function makeAudioContext() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
+    configureAudioSession();
     try {
       return new Ctx();
     } catch {
@@ -15,18 +23,19 @@
 
   function unlockContext(ctx) {
     if (!ctx) return null;
+    configureAudioSession();
     try {
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch {}
     return ctx;
   }
 
-  function playTone(ctx, freq, delay, duration, gainValue = 0.12) {
+  function playTone(ctx, freq, delay, duration, gainValue = 0.12, type = 'sine') {
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const t0 = ctx.currentTime + delay;
-    osc.type = 'sine';
+    osc.type = type;
     osc.frequency.value = freq;
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.linearRampToValueAtTime(gainValue, t0 + 0.02);
@@ -37,9 +46,17 @@
   }
 
   function playCustomerChime(ctx) {
-    playTone(ctx, 880, 0, 0.25);
-    playTone(ctx, 1174.66, 0.22, 0.35);
-    playTone(ctx, 1567.98, 0.48, 0.45);
+    // Clear, repeating four-note ring designed to cut through restaurant noise on phone speakers.
+    playTone(ctx, 987.77, 0, 0.24, 0.28, 'triangle');
+    playTone(ctx, 1318.51, 0.17, 0.26, 0.28, 'triangle');
+    playTone(ctx, 987.77, 0.36, 0.24, 0.26, 'triangle');
+    playTone(ctx, 1318.51, 0.53, 0.42, 0.3, 'triangle');
+    playTone(ctx, 1975.53, 0.53, 0.42, 0.1, 'sine');
+  }
+
+  function playEnableChime(ctx) {
+    playTone(ctx, 783.99, 0, 0.18, 0.22, 'triangle');
+    playTone(ctx, 1046.5, 0.13, 0.3, 0.24, 'triangle');
   }
 
   function playStaffChime(ctx) {
@@ -50,6 +67,12 @@
   function vibrate(pattern) {
     try {
       if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    } catch {}
+  }
+
+  function stopVibrating() {
+    try {
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(0);
     } catch {}
   }
 
@@ -81,9 +104,11 @@
   const CUSTOMER_JS = {
     ar: {
       enabling: 'جارٍ التفعيل...',
-      notify_push: 'التنبيهات مفعّلة ✓ — رح يوصلك إشعار لما يجهز',
-      notify_inpage: 'التنبيه شغال وأنت على الصفحة ✓ — أبقِ الصفحة مفتوحة',
-      notify_none: 'التنبيهات مش مفعّلة — أبقِ الصفحة مفتوحة أو فعّلها',
+      notify_push: 'التنبيهات مفعّلة ✓ — رح يرنّ التلفون ويهتز لما يجهز',
+      notify_inpage: 'الصوت والاهتزاز مفعّلين ✓ — أبقِ الصفحة مفتوحة',
+      notify_none: 'التنبيه مش مفعّل — أبقِ الصفحة مفتوحة أو فعّله',
+      notify_unlock: 'فعّل صوت التنبيه',
+      notify_unlock_hint: 'اضغط «فعّل صوت التنبيه» عشان يرنّ التلفون لما يجهز',
       eta_under: 'أقل من دقيقة',
       eta_1: '~دقيقة',
       eta_2: '~دقيقتان',
@@ -106,19 +131,21 @@
       collected_sub: 'شكراً لزيارتك — قيّم تجربتك',
       cancelled_title: 'تم إلغاء الطلب',
       cancelled_sub: 'احكي مع الموظف إذا في أي سؤال',
-      tip_ios: 'على الآيفون: الإشعارات تشتغل بعد إضافة الصفحة للشاشة الرئيسية. اضغط زر المشاركة في سفاري ← «إضافة إلى الشاشة الرئيسية»، بعدها افتح التطبيق من الشاشة الرئيسية وأدخل رقم الطلب.',
-      tip_insecure: 'الإشعارات تحتاج اتصال آمن (HTTPS). افتح رابط الموقع الآمن وجرّب مرة ثانية.',
-      tip_inapp: 'الإشعارات ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام. افتح الرابط في Chrome أو Safari.',
-      tip_unsupported: 'هذا المتصفح ما بيدعم الإشعارات. افتح الرابط في Chrome أو Safari.',
-      tip_denied: 'الإشعارات محظورة لهذا الموقع. اسمح فيها من إعدادات المتصفح (أيقونة القفل جنب الرابط) وجرّب مرة ثانية.',
-      tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح تفعيل الإشعارات.',
-      tip_push_failed: 'ما قدرنا نفعّل إشعارات النظام. خلّينا الصفحة مفتوحة ورح ننبّهك بالصوت والاهتزاز.'
+      tip_ios: 'على الآيفون: الصوت يشتغل طول ما الصفحة مفتوحة (الاهتزاز غير مدعوم في سفاري). لإشعارات لما تكون الصفحة مسكّرة: أضف الصفحة للشاشة الرئيسية من زر المشاركة ← «إضافة إلى الشاشة الرئيسية».',
+      tip_insecure: 'إشعارات المتصفح تحتاج اتصال آمن (HTTPS) — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح رابط الموقع الآمن للإشعارات.',
+      tip_inapp: 'إشعارات المتصفح ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
+      tip_unsupported: 'هذا المتصفح ما بيدعم إشعارات المتصفح — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
+      tip_denied: 'إشعارات المتصفح محظورة لهذا الموقع — الصوت والاهتزاز بيشتغلوا طول ما الصفحة مفتوحة. للسماح: اضغط أيقونة القفل جنب الرابط ← الإشعارات ← سماح.',
+      tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح الإشعارات. الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.',
+      tip_push_failed: 'إشعارات النظام ما اشتغلت — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.'
     },
     en: {
       enabling: 'Enabling...',
-      notify_push: "Notifications are on ✓ — we'll notify you when it's ready",
-      notify_inpage: 'Alerts are on while this page is open ✓ — keep it open',
-      notify_none: 'Notifications are off — keep this page open or turn them on',
+      notify_push: "Alerts are on ✓ — your phone will ring and vibrate when it's ready",
+      notify_inpage: 'Sound & vibration are on ✓ — keep this page open',
+      notify_none: 'Alerts are off — keep this page open or turn them on',
+      notify_unlock: 'Turn on alert sound',
+      notify_unlock_hint: 'Tap “Turn on alert sound” so your phone rings when it’s ready',
       eta_under: 'under 1 min',
       eta_1: '~1 min',
       eta_2: '~2 min',
@@ -141,13 +168,13 @@
       collected_sub: 'Thanks for visiting — rate your experience',
       cancelled_title: 'Order cancelled',
       cancelled_sub: 'Please ask the staff if you have any questions',
-      tip_ios: 'On iPhone: notifications work after adding this page to your Home Screen. Tap Share in Safari → “Add to Home Screen”, then open the app from your Home Screen and enter your order number again.',
-      tip_insecure: "Notifications need a secure (HTTPS) connection. Open the site's HTTPS link and try again.",
-      tip_inapp: "Notifications don't work inside apps like WhatsApp or Instagram. Open this link in Chrome or Safari.",
-      tip_unsupported: "This browser doesn't support notifications. Open this link in Chrome or Safari.",
-      tip_denied: 'Notifications are blocked for this site. Allow them from your browser settings (the lock icon in the address bar) and try again.',
-      tip_dismissed: 'Please tap “Allow” when the browser asks to enable notifications.',
-      tip_push_failed: "We couldn't turn on system notifications. Keep this page open and we'll alert you with sound and vibration."
+      tip_ios: "On iPhone: sound works while this page is open (vibration isn't supported in Safari). For notifications when the page is closed, add it to your Home Screen: Share → “Add to Home Screen”.",
+      tip_insecure: "Browser notifications need a secure (HTTPS) connection — sound and vibration work while the page is open. Open the site's HTTPS link for notifications.",
+      tip_inapp: "Browser notifications don't work inside apps like WhatsApp or Instagram — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
+      tip_unsupported: "This browser doesn't support browser notifications — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
+      tip_denied: 'Browser notifications are blocked for this site — sound and vibration still work while the page is open. To allow them: tap the lock icon in the address bar → Notifications → Allow.',
+      tip_dismissed: 'Please tap “Allow” when the browser asks for notifications. Sound and vibration work while the page is open either way.',
+      tip_push_failed: "System notifications didn't work — sound and vibration still work while the page is open."
     }
   };
 
@@ -233,12 +260,18 @@
 
   async function requestNotifications(token) {
     // Start audio unlock synchronously inside the tap; do not await before asking permission.
+    // The immediate test chime + vibration confirms sound alerts are now allowed.
     const ctx = makeAudioContext();
     if (ctx) {
+      configureAudioSession();
       try {
         ctx.resume().catch(() => {});
       } catch {}
+      try {
+        playEnableChime(ctx);
+      } catch {}
     }
+    vibrate([140, 80, 140]);
 
     const env = detectPushEnv();
     let pushSubscribed = false;
@@ -386,11 +419,15 @@
       }
     }
     if (!notifyReason && notifyMode !== 'push' && env.reason) notifyReason = env.reason;
+    const audioAvailable = Boolean(window.AudioContext || window.webkitAudioContext);
     let audioCtx = options.audioCtx || null;
+    let audioUnlocked = Boolean(options.audioCtx);
+    let needsSoundUnlock = soundEnabled && audioAvailable && !audioUnlocked;
     let pollTimer = null;
     let etaTimer = null;
     let ratingValue = Number(card.dataset.rating || 0);
     let redirecting = false;
+    let alertTimer = null;
 
     const labels = {
       new: tr('status_preparing'),
@@ -408,50 +445,111 @@
     const etaValue = card.querySelector('[data-eta-value]');
     const notifyState = card.querySelector('#notifyState');
     const enableNotifyBtn = card.querySelector('#enableNotifyBtn');
+    const enableLabel = enableNotifyBtn ? enableNotifyBtn.textContent.trim() : '';
     const notifyTip = card.querySelector('[data-notify-tip]');
     const ratingThanks = card.querySelector('#ratingThanks');
     const ratingHint = card.querySelector('#ratingHint');
     const reviewLink = card.querySelector('#reviewLink');
     const starButtons = Array.from(card.querySelectorAll('.star'));
     const collectedBtn = card.querySelector('#collectedBtn');
+    const replayAlertBtn = card.querySelector('#replayAlertBtn');
+    const stopAlertBtn = card.querySelector('#stopAlertBtn');
 
     function ensureAudio() {
       if (!audioCtx) audioCtx = makeAudioContext();
+      configureAudioSession();
       return unlockContext(audioCtx);
+    }
+
+    function unlockAudioNow(withChime = true) {
+      const ctx = ensureAudio();
+      if (ctx) {
+        try {
+          ctx.resume().catch(() => {});
+        } catch {}
+        if (withChime) {
+          try {
+            playEnableChime(ctx);
+          } catch {}
+        }
+        audioCtx = ctx;
+        soundEnabled = true;
+        audioUnlocked = true;
+        needsSoundUnlock = false;
+        storageSet('bw_sound', '1');
+        storageSet('bw_notify', notifyMode === 'none' ? 'inpage' : notifyMode);
+        wakeLock();
+      }
+      vibrate([140, 80, 140]);
+      return ctx;
     }
 
     function chime() {
       if (!soundEnabled) return;
       const ctx = ensureAudio();
       if (!ctx) return;
-      ctx.resume().then(() => playCustomerChime(ctx)).catch(() => {});
+      try {
+        ctx.resume().then(() => playCustomerChime(ctx)).catch(() => {});
+      } catch {}
     }
 
-    function notifyReady() {
+    function fireReadyAlert() {
       chime();
-      vibrate([180, 90, 180, 90, 260]);
+      vibrate([320, 140, 320, 140, 620]);
+    }
+
+    function stopReadyAlert() {
+      if (alertTimer) {
+        clearInterval(alertTimer);
+        alertTimer = null;
+      }
+      stopVibrating();
+      if (stopAlertBtn) stopAlertBtn.classList.add('hidden');
+    }
+
+    function startReadyAlert(durationMs = 25000) {
+      stopReadyAlert();
+      if (stopAlertBtn) stopAlertBtn.classList.remove('hidden');
+      fireReadyAlert();
+      const startedAt = Date.now();
+      alertTimer = setInterval(() => {
+        if (Date.now() - startedAt >= durationMs) {
+          stopReadyAlert();
+          return;
+        }
+        fireReadyAlert();
+      }, 2400);
     }
 
     function updateNotifyState() {
       if (notifyState) {
-        if (notifyMode === 'push') {
+        if (needsSoundUnlock) {
+          notifyState.textContent = tr('notify_unlock_hint');
+        } else if (notifyMode === 'push') {
           notifyState.textContent = tr('notify_push');
         } else if (notifyMode === 'inpage') {
           notifyState.textContent = tr('notify_inpage');
         } else {
           notifyState.textContent = tr('notify_none');
         }
-        notifyState.classList.toggle('is-on', notifyMode !== 'none');
+        notifyState.classList.toggle('is-on', !needsSoundUnlock && notifyMode !== 'none');
       }
       if (enableNotifyBtn) {
         const structuralBlock = Boolean(env.reason && env.reason !== 'denied');
-        enableNotifyBtn.classList.toggle('hidden', notifyMode === 'push' || structuralBlock);
+        const showButton = needsSoundUnlock || (notifyMode !== 'push' && !structuralBlock);
+        enableNotifyBtn.classList.toggle('hidden', !showButton);
+        enableNotifyBtn.textContent = needsSoundUnlock ? tr('notify_unlock') : enableLabel;
       }
       showTip(notifyTip, notifyMode === 'push' ? null : notifyReason);
     }
 
     if (enableNotifyBtn) {
       enableNotifyBtn.addEventListener('click', async () => {
+        if (needsSoundUnlock) {
+          unlockAudioNow();
+          updateNotifyState();
+          return;
+        }
         enableNotifyBtn.disabled = true;
         const previous = enableNotifyBtn.textContent;
         enableNotifyBtn.textContent = tr('enabling');
@@ -462,12 +560,14 @@
           if (result.audioCtx) {
             audioCtx = result.audioCtx;
             soundEnabled = true;
+            audioUnlocked = true;
+            needsSoundUnlock = false;
             storageSet('bw_sound', '1');
           }
           updateNotifyState();
         } finally {
           enableNotifyBtn.disabled = false;
-          enableNotifyBtn.textContent = previous;
+          enableNotifyBtn.textContent = needsSoundUnlock ? tr('notify_unlock') : enableLabel;
         }
       });
     }
@@ -547,6 +647,7 @@
     });
 
     function showActive(status) {
+      stopReadyAlert();
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       if (statusLabelEl) statusLabelEl.textContent = labels[status] || tr('status_preparing');
       updateEta();
@@ -561,9 +662,11 @@
       if (readySub) readySub.textContent = tr('ready_sub');
       if (readyNumber) readyNumber.textContent = `#${card.dataset.displayNumber || ''}`;
       document.title = tr('title_ready');
+      if (soundEnabled && audioUnlocked) startReadyAlert();
     }
 
     function showCollected() {
+      stopReadyAlert();
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-collected');
       if (readyCheck) readyCheck.textContent = '✓';
@@ -576,6 +679,7 @@
     }
 
     function showCancelled() {
+      stopReadyAlert();
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-cancelled');
       if (readyCheck) readyCheck.textContent = '!';
@@ -590,7 +694,6 @@
       lastStatus = status;
       if (status === 'ready') {
         showReady();
-        notifyReady();
       } else if (status === 'collected') {
         showCollected();
       } else if (status === 'cancelled') {
@@ -610,6 +713,19 @@
     if (collectedBtn) {
       collectedBtn.addEventListener('click', () => {
         showCollected();
+      });
+    }
+
+    if (replayAlertBtn) {
+      replayAlertBtn.addEventListener('click', () => {
+        unlockAudioNow(false);
+        startReadyAlert();
+      });
+    }
+
+    if (stopAlertBtn) {
+      stopAlertBtn.addEventListener('click', () => {
+        stopReadyAlert();
       });
     }
 

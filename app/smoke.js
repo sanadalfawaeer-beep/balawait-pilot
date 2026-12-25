@@ -201,7 +201,7 @@ async function getJson(pathname, headers = {}) {
     const lookup5 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
     const lookup5Html = await lookup5.text();
     ok(lookup5.status === 200 && lookup5Html.includes('id="notifyStep"'), 'lookup renders notification confirmation screen');
-    ok(lookup5Html.includes('فعّل التنبيهات') && lookup5Html.includes('id="notifyBtn"') && !lookup5Html.includes('skipNotifyBtn') && !lookup5Html.includes('بدون تنبيه'), 'notify screen asks to confirm notifications without a skip button');
+    ok(lookup5Html.includes('اسمح لنا ننبّهك') && lookup5Html.includes('اسمح بالصوت والاهتزاز') && lookup5Html.includes('id="notifyBtn"') && !lookup5Html.includes('skipNotifyBtn') && !lookup5Html.includes('بدون تنبيه'), 'notify screen asks permission for sound/vibration alerts without a skip button');
     ok(lookup5Html.includes('id="notifyBtn" disabled') && lookup5Html.includes('data-notify-tip'), 'notify button waits for JS so an early tap cannot skip push setup');
     ok(lookup5Html.includes('id="orderStatus"') && lookup5Html.includes('statusMount'), 'notify screen embeds hidden status card');
     ok(!lookup5Html.includes('هذا طلبك؟') && !lookup5Html.includes('confirmForm'), 'old order-confirmation screen is gone');
@@ -222,6 +222,7 @@ async function getJson(pathname, headers = {}) {
     const statusHtml = await statusPage.text();
     ok(statusPage.status === 200 && statusHtml.includes('data-status="preparing"'), 'status page loads');
     ok(statusHtml.includes('id="ratingPanel"') && statusHtml.includes('class="stars"') && statusHtml.includes('data-review-url'), 'status page includes rating panel and Google URL');
+    ok(statusHtml.includes('id="replayAlertBtn"') && statusHtml.includes('id="stopAlertBtn"'), 'ready screen includes ring-again and stop-sound controls');
     ok(statusHtml.includes('data-eta-value') && statusHtml.includes('data-ready-at'), 'status page includes ETA display');
     ok(!statusHtml.includes('هذا طلبك؟') && !statusHtml.includes('order-items'), 'status page has no order summary');
 
@@ -354,13 +355,13 @@ async function getJson(pathname, headers = {}) {
 
     const enLookup = await english.request(`/s/${slug}`, { method: 'POST', form: { number: '7', lang: 'en' } });
     const enNotifyHtml = await enLookup.text();
-    ok(enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Turn on notifications') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen renders without skip button');
+    ok(enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Allow us to alert you') && enNotifyHtml.includes('Allow sound & vibration') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen asks for sound/vibration permission without skip button');
     const order7 = await store.lookupOrder(shop.id, today, 7);
     ok(Boolean(order7) && order7.lang === 'en', 'English lookup creates tracking order and stores English language');
     ok(enNotifyHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}?step=notify`)}`) && enNotifyHtml.includes('العربية'), 'notify screen language toggle keeps the order context');
 
     const enNotifyAgain = await (await english.request(`/o/${order7.token}?step=notify`)).text();
-    ok(enNotifyAgain.includes('id="notifyStep"') && enNotifyAgain.includes('Turn on notifications'), 'reopening notify step keeps selected language');
+    ok(enNotifyAgain.includes('id="notifyStep"') && enNotifyAgain.includes('Allow sound & vibration'), 'reopening notify step keeps selected language');
     const enStatusHtml = await (await english.request(`/o/${order7.token}`)).text();
     ok(enStatusHtml.includes('<html lang="en" dir="ltr">') && enStatusHtml.includes('Estimated time') && enStatusHtml.includes('How was your experience?') && enStatusHtml.includes('Open the restaurant on Google Maps'), 'English status page renders');
     ok(enStatusHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}`)}`), 'status page language toggle keeps the order token');

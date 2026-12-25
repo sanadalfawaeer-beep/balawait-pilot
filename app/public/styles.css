@@ -1175,3 +1175,35 @@ html[lang="en"] .theme-holysmash .rating-thanks { font-family: 'Anton', 'Archivo
   border-color: #E4CDB9;
   color: #2A1416;
 }
+
+/* ---------- Ready-screen sound / vibration controls ---------- */
+
+.ready-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.alert-pill {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: .85;
+  transition: opacity .12s ease, transform .12s ease;
+}
+.alert-pill:hover { opacity: 1; }
+.alert-pill:active { transform: translateY(1px); }
+.status-card.is-ready .alert-pill,
+.status-card.is-collected .alert-pill {
+  color: var(--cream);
+  border-color: rgba(255, 255, 255, .5);
+}
+html[lang="en"] .status-card.is-ready .alert-pill { font-family: 'Archivo', 'Segoe UI', sans-serif; }
