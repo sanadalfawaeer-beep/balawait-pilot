@@ -1017,6 +1017,7 @@
     let pollTimer = null;
     let inFlight = false;
     let suppressUntil = 0;
+    let boardVersion = root.dataset.boardVersion || '';
 
     root.addEventListener('pointerdown', () => {
       suppressUntil = Date.now() + 800;
@@ -1039,7 +1040,8 @@
       if (inFlight) return;
       inFlight = true;
       try {
-        const res = await fetch(`/api/staff/${encodeURIComponent(slug)}/board`, {
+        const sinceQuery = boardVersion !== '' ? `?since=${encodeURIComponent(boardVersion)}` : '';
+        const res = await fetch(`/api/staff/${encodeURIComponent(slug)}/board${sinceQuery}`, {
           cache: 'no-store',
           headers: { Accept: 'application/json' }
         });
@@ -1050,6 +1052,11 @@
         if (!res.ok) throw new Error('bad response');
         const data = await res.json();
         if (Date.now() < suppressUntil) {
+          setConn('ok');
+          return;
+        }
+        if (data.version != null) boardVersion = String(data.version);
+        if (data.unchanged) {
           setConn('ok');
           return;
         }

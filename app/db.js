@@ -15,12 +15,14 @@ function loadFirebaseConfig() {
       throw new Error(`FIREBASE_SERVICE_ACCOUNT is not valid JSON: ${error.message}`);
     }
   }
-  const localKey = process.env.GOOGLE_APPLICATION_CREDENTIALS || path.join(__dirname, '..', 'firebase-service-account.json');
+  // Only use credentials explicitly pointed to by env (never a hard-coded local secret path,
+  // so Netlify's function bundler cannot accidentally trace and upload the key file).
+  const localKey = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   if (localKey && fs.existsSync(localKey)) {
     return JSON.parse(fs.readFileSync(localKey, 'utf8'));
   }
   throw new Error(
-    'Firebase credentials not configured. Set FIREBASE_SERVICE_ACCOUNT (JSON) or place firebase-service-account.json next to the app folder.'
+    'Firebase credentials not configured. Set FIREBASE_SERVICE_ACCOUNT (JSON) or GOOGLE_APPLICATION_CREDENTIALS (path to the service-account JSON).'
   );
 }
 
@@ -81,10 +83,35 @@ function withId(snapshot) {
 
 /* ---------- Shops ---------- */
 
+// Short-lived per-instance cache drastically cuts Firestore reads from polling.
+const SHOP_CACHE_TTL_MS = process.env.SHOP_CACHE_TTL_MS !== undefined
+  ? Math.max(0, Number(process.env.SHOP_CACHE_TTL_MS) || 0)
+  : 30 * 1000;
+const shopCache = new Map();
+
+function cacheShop(shop) {
+  if (SHOP_CACHE_TTL_MS > 0 && shop && shop.id) {
+    shopCache.set(String(shop.id), { shop: { ...shop }, expiresAt: Date.now() + SHOP_CACHE_TTL_MS });
+  }
+  return shop;
+}
+
+function invalidateShopCache(id) {
+  shopCache.delete(String(id));
+}
+
 async function getShopById(id) {
   if (!id) return null;
-  const snap = await SHOPS.doc(String(id)).get();
-  return withId(snap);
+  const key = String(id);
+  if (SHOP_CACHE_TTL_MS > 0) {
+    const cached = shopCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return { ...cached.shop };
+  }
+  const snap = await SHOPS.doc(key).get();
+  const shop = withId(snap);
+  if (shop) cacheShop(shop);
+  else shopCache.delete(key);
+  return shop;
 }
 
 const getShopBySlug = (slug) => getShopById(slug);
@@ -93,6 +120,7 @@ async function listShops() {
   const snap = await SHOPS.get();
   return snap.docs
     .map(withId)
+    .map(cacheShop)
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 }
 
@@ -143,6 +171,7 @@ async function updateShop(id, { nameAr, nameEn, pin, eta, googleReviewUrl, theme
     theme: theme !== undefined ? normalizeTheme(theme) : existing.theme || 'balawait'
   };
   await SHOPS.doc(String(id)).update(patch);
+  invalidateShopCache(id);
   return getShopById(id);
 }
 
@@ -210,6 +239,7 @@ async function createTrackingOrder(shop, number, { createdAt = null, eta = null,
   }
   await addEvent(shop.id, docId, 'order_created', { number: display, eta: etaMin });
   await addEvent(shop.id, docId, 'tracking_started', { number: display });
+  await bumpBoardVersion(shop.id, date);
   return getOrderById(docId);
 }
 
@@ -243,6 +273,7 @@ async function rateOrder(token, rating) {
   if (!Number.isInteger(value) || value < 1 || value > 5) return { error: 'invalid_rating' };
   await ORDERS.doc(order.id).update({ rating: value, rated_at: nowIso() });
   await addEvent(order.shop_id, order.id, 'rating_submitted', { rating: value });
+  await bumpBoardVersion(order.shop_id, order.business_date || businessDate());
   return { order: await getOrderById(order.id) };
 }
 
@@ -261,6 +292,7 @@ async function advanceOrder(orderId, shopId) {
   await ORDERS.doc(order.id).update(patch);
   await addEvent(shopId, order.id, 'status_changed', { from: order.status, to: next });
   if (next === 'collected') await addEvent(shopId, order.id, 'order_collected', {});
+  await bumpBoardVersion(shopId, order.business_date || businessDate());
   return getOrderById(order.id);
 }
 
@@ -278,6 +310,7 @@ async function undoOrder(orderId, shopId) {
   if (order.status === 'collected') patch.collected_at = null;
   await ORDERS.doc(order.id).update(patch);
   await addEvent(shopId, order.id, 'undo', { from: order.status, to: previous });
+  await bumpBoardVersion(shopId, order.business_date || businessDate());
   return { ok: true, order: await getOrderById(order.id) };
 }
 
@@ -288,6 +321,7 @@ async function cancelOrder(orderId, shopId) {
   const at = nowIso();
   await ORDERS.doc(order.id).update({ status: 'cancelled', cancelled_at: at, status_changed_at: at });
   await addEvent(shopId, order.id, 'status_changed', { from: order.status, to: 'cancelled' });
+  await bumpBoardVersion(shopId, order.business_date || businessDate());
   return getOrderById(order.id);
 }
 
@@ -301,6 +335,18 @@ async function listOrdersForDate(shopId, date = businessDate()) {
 }
 
 /* ---------- Events & daily stats ---------- */
+
+async function bumpBoardVersion(shopId, date = businessDate()) {
+  await DAILY.doc(`${shopId}__${date}`).set(
+    { shop_id: String(shopId), business_date: date, board_version: FieldValue.increment(1) },
+    { merge: true }
+  );
+}
+
+async function getDailyCounters(shopId, date = businessDate()) {
+  const snap = await DAILY.doc(`${shopId}__${date}`).get();
+  return snap.exists ? snap.data() : {};
+}
 
 async function addEvent(shopId, orderId, type, meta = {}) {
   const batch = firestore.batch();
@@ -317,17 +363,31 @@ async function addEvent(shopId, orderId, type, meta = {}) {
   if (counterField) {
     batch.set(
       DAILY.doc(`${shopId}__${date}`),
-      { shop_id: String(shopId), business_date: date, [counterField]: FieldValue.increment(1) },
+      {
+        shop_id: String(shopId),
+        business_date: date,
+        [counterField]: FieldValue.increment(1),
+        board_version: FieldValue.increment(1)
+      },
       { merge: true }
     );
   }
   await batch.commit();
 }
 
+async function touchLastSeen(order) {
+  if (!order || !order.id) return;
+  const last = Date.parse(order.last_seen_at || '');
+  if (Number.isFinite(last) && Date.now() - last < 30000) return;
+  try {
+    await ORDERS.doc(order.id).update({ last_seen_at: nowIso() });
+  } catch {}
+}
+
 async function markLastSeen(token) {
   const order = await getOrderByToken(token);
   if (!order) return;
-  await ORDERS.doc(order.id).update({ last_seen_at: nowIso() });
+  await touchLastSeen(order);
 }
 
 async function countOrderEvents(orderId, type) {
@@ -342,10 +402,13 @@ function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-async function statsForShop(shopId, date = businessDate()) {
-  const orders = await listOrdersForDate(shopId, date);
-  const counterSnap = await DAILY.doc(`${shopId}__${date}`).get();
-  const counters = counterSnap.exists ? counterSnap.data() : {};
+async function statsForShop(shopId, date = businessDate(), preloaded = null) {
+  const orders = preloaded && preloaded.orders ? preloaded.orders : await listOrdersForDate(shopId, date);
+  let counters = preloaded && preloaded.counters;
+  if (!counters) {
+    const counterSnap = await DAILY.doc(`${shopId}__${date}`).get();
+    counters = counterSnap.exists ? counterSnap.data() : {};
+  }
   const live = orders.filter((o) => ['preparing', 'ready'].includes(o.status));
   const collected = orders.filter((o) => o.status === 'collected' && o.ready_at && o.collected_at);
   const ready = orders.filter((o) => Boolean(o.ready_at));
@@ -449,6 +512,7 @@ async function deleteShopCascade(shopId) {
   await deleteQuery(EVENTS.where('shop_id', '==', id));
   await deleteQuery(DAILY.where('shop_id', '==', id));
   await SHOPS.doc(id).delete();
+  invalidateShopCache(id);
 }
 
 /* ---------- Seed ---------- */
@@ -555,6 +619,9 @@ module.exports = {
   cancelOrder,
   listOrdersForDate,
   addEvent,
+  bumpBoardVersion,
+  getDailyCounters,
+  touchLastSeen,
   markLastSeen,
   countOrderEvents,
   statsForShop,

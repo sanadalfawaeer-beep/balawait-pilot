@@ -8,6 +8,7 @@ const QRCode = require('qrcode');
 
 const {
   nowIso,
+  businessDate,
   verifyPin,
   getShopBySlug,
   getShopById,
@@ -23,7 +24,8 @@ const {
   cancelOrder,
   listOrdersForDate,
   addEvent,
-  markLastSeen,
+  getDailyCounters,
+  touchLastSeen,
   statsForShop,
   savePushSubscription,
   deletePushSubscriptionsForOrder,
@@ -360,7 +362,7 @@ app.get('/api/orders/:token', async (req, res) => {
   const order = await getOrderByToken(req.params.token);
   if (!order) return res.status(404).json({ error: 'not_found' });
   const shop = await getShopById(order.shop_id);
-  await markLastSeen(order.token);
+  await touchLastSeen(order);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: order.status,
@@ -492,22 +494,38 @@ app.get('/staff/:slug', async (req, res) => {
     return res.send(views.staffLoginPage(shop, { lang }));
   }
 
-  const orders = await listOrdersForDate(shop.id);
-  const stats = await statsForShop(shop.id);
+  const date = businessDate();
+  const counters = await getDailyCounters(shop.id, date);
+  const version = Number(counters.board_version || 0);
+  const orders = await listOrdersForDate(shop.id, date);
+  const stats = await statsForShop(shop.id, date, { orders, counters });
   const message = req.query.ok ? views.staffText(lang, String(req.query.ok)) : null;
   const error = req.query.err ? views.staffText(lang, String(req.query.err)) : null;
-  res.send(views.staffBoardPage(shop, orders, stats, { message, error, lang }));
+  res.send(views.staffBoardPage(shop, orders, stats, { message, error, lang, version }));
 });
 
 app.get('/api/staff/:slug/board', requireShopApi, async (req, res) => {
   const { shop } = req;
   const lang = getLang(req);
-  const orders = await listOrdersForDate(shop.id);
-  const stats = await statsForShop(shop.id);
-  const fragments = views.staffBoardSections(shop, orders, stats, lang);
+  const date = businessDate();
+  const counters = await getDailyCounters(shop.id, date);
+  const version = Number(counters.board_version || 0);
   res.setHeader('Cache-Control', 'no-store');
+
+  // Cheap poll: one daily-counter read. Only re-read today's orders when something changed.
+  const sinceRaw = req.query.since;
+  const since = sinceRaw != null && sinceRaw !== '' ? Number(sinceRaw) : null;
+  if (since != null && Number.isFinite(since) && since === version) {
+    return res.json({ ok: true, unchanged: true, version, updatedAt: nowIso() });
+  }
+
+  const orders = await listOrdersForDate(shop.id, date);
+  const stats = await statsForShop(shop.id, date, { orders, counters });
+  const fragments = views.staffBoardSections(shop, orders, stats, lang);
   res.json({
     ok: true,
+    unchanged: false,
+    version,
     updatedAt: nowIso(),
     counts: fragments.counts,
     sections: fragments.sections

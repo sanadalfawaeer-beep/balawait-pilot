@@ -23,16 +23,18 @@ No order summary, no seller order creation, no POS replacement.
 
 ## Run it locally
 
-Requires the Firebase service-account key at `firebase-service-account.json` in the project root (`C:\Users\user\balawait\firebase-service-account.json`, gitignored) or `FIREBASE_SERVICE_ACCOUNT` JSON in the environment.
+Requires the Firebase service-account key (gitignored at `C:\Users\user\balawait\firebase-service-account.json`) passed explicitly through env — either `FIREBASE_SERVICE_ACCOUNT` (full JSON) or `GOOGLE_APPLICATION_CREDENTIALS` (path to the file). The app no longer reads a hard-coded local key path, so Netlify's function bundler cannot trace and upload the secret file.
 
-```bash
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\Users\user\balawait\firebase-service-account.json"
+$env:FIREBASE_PROJECT_ID = "balawait-pilot"
 cd app
 npm install
 npm run seed
 npm start
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. For the Firestore emulator instead of production data, start `firebase emulators:start --only firestore --project balawait-pilot` and add `$env:FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080"` before running the server/tests.
 
 | Route | What it is |
 |---|---|
@@ -117,7 +119,7 @@ cd app
 npm run smoke
 ```
 
-**119 checks passed** (Firestore backend) — canonical Holy Smash Google Maps URL, admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, English staff chooser/login/board/API (including localized errors, cards, stats and action messages), Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, overdue ETA state in Arabic and English, lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with no Home Screen install tip and faster polling constants, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
+**123 checks passed** (Firestore backend, also runs against the Firestore emulator) — canonical Holy Smash Google Maps URL, admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API + versioned cheap polling (`since` → `unchanged` without sections, bump on order changes), English staff chooser/login/board/API (including localized errors, cards, stats and action messages), Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, overdue ETA state in Arabic and English, lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with non-blocking push setup, no Home Screen install tip, faster polling constants, and overdue ETA copy, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 

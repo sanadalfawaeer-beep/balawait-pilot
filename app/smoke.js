@@ -6,6 +6,7 @@
  * Creates a temporary shop and orders, checks the full flow, then deletes everything.
  */
 
+process.env.SHOP_CACHE_TTL_MS = process.env.SHOP_CACHE_TTL_MS || '0';
 const store = require('./db');
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -276,6 +277,10 @@ async function follow(client, response, max = 4) {
     ok(boardApi.data.sections.stats.includes('جاهز الآن') && boardApi.data.sections.stats.includes('مسحات QR'), 'stats show ready-now and QR scans');
     ok(boardApi.data.sections.stats.includes('1'), 'stats include tracked scan count');
     ok(!boardApi.data.sections.preparing.includes('order-items'), 'board card has no order summary');
+    ok(boardApi.data.unchanged === false && Number.isFinite(boardApi.data.version), 'board API returns a version for cheap polling');
+    ok(boardHtml.includes('data-board-version="'), 'staff page embeds the initial board version');
+    const boardSince = await getJson(`/api/staff/${slug}/board?since=${boardApi.data.version}`, cookieHeader);
+    ok(boardSince.data.ok === true && boardSince.data.unchanged === true && boardSince.data.version === boardApi.data.version && !('sections' in boardSince.data), 'unchanged board poll returns lightweight response without order reads');
 
     const boardEnApi = await getJson(`/api/staff/${slug}/board`, cookieHeaderEn);
     ok(boardEnApi.data.counts.preparing === 1 && boardEnApi.data.sections.preparing.includes(`data-order-id="${order.id}"`) && boardEnApi.data.sections.preparing.includes('Mark ready') && boardEnApi.data.sections.preparing.includes('Cancel'), 'English board API renders localized order cards');
@@ -311,6 +316,9 @@ async function follow(client, response, max = 4) {
     ok(readyRefreshHtml.includes('class="status-card is-ready') && !readyRefreshHtml.includes('id="notifyStep"'), 'refreshing the notify URL after ready shows the ready page');
     statusApi = await getJson(`/api/orders/${order.token}`);
     ok(statusApi.data.status === 'ready', 'status API reports ready');
+
+    const boardAfterChange = await getJson(`/api/staff/${slug}/board?since=${boardApi.data.version}`, cookieHeader);
+    ok(boardAfterChange.data.unchanged === false && boardAfterChange.data.version !== boardApi.data.version && boardAfterChange.data.counts.ready === 1, 'board version bump returns fresh sections on the next poll');
 
     boardApi = await getJson(`/api/staff/${slug}/board`, cookieHeader);
     ok(boardApi.data.counts.preparing === 0 && boardApi.data.counts.ready === 1, 'board API moves order to ready');

@@ -1,8 +1,7 @@
 [build]
-  base = "app"
-  publish = "public"
-  functions = "netlify/functions"
-  command = "npm install"
+  publish = "app/public"
+  functions = "app/netlify/functions"
+  command = "npm install --prefix app"
 
 [build.environment]
   NODE_VERSION = "22"

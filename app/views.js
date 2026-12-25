@@ -809,7 +809,7 @@ function staffBoardSections(shop, orders, stats, lang = 'ar') {
   };
 }
 
-const staffBoardPage = (shop, orders, stats, { message = null, error = null, lang = 'ar' } = {}) => {
+const staffBoardPage = (shop, orders, stats, { message = null, error = null, lang = 'ar', version = 0 } = {}) => {
   const l = normalizeLang(lang);
   const fragments = staffBoardSections(shop, orders, stats, l);
   const name = shopName(shop, l);
@@ -840,7 +840,7 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null, lan
     </div>
   </header>
 
-  <main class="staff-shell" id="staffBoard" data-slug="${esc(shop.slug)}">
+  <main class="staff-shell" id="staffBoard" data-slug="${esc(shop.slug)}" data-board-version="${Number(version) || 0}">
     ${banner('ok', message)}
     ${banner('error', error)}
 
