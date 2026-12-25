@@ -877,8 +877,11 @@ const ADMIN_T = {
   edit_title: { ar: 'تعديل {shop} — DorakQR', en: 'Edit {shop} — DorakQR' },
   heading: { ar: 'الإدارة', en: 'Admin' },
   settings: { ar: 'الإعدادات', en: 'Settings' },
+  settings_title: { ar: 'الإعدادات — DorakQR', en: 'Settings — DorakQR' },
   close: { ar: 'إغلاق', en: 'Close' },
   home: { ar: 'الرئيسية', en: 'Home' },
+  nav_subscriptions: { ar: 'الاشتراكات', en: 'Subscriptions' },
+  subscriptions_title: { ar: 'إدارة الاشتراكات — DorakQR', en: 'Subscription manager — DorakQR' },
   subscription_manager: { ar: 'إدارة الاشتراكات', en: 'Subscription manager' },
   subscription_sub: {
     ar: 'تابع خطة كل مطعم، الرسوم الشهرية، حالة الاشتراك وتاريخ التجديد.',
@@ -1085,6 +1088,14 @@ const adminHeader = (lang, next, actions = '') => {
   </header>`;
 };
 
+const adminNav = (l, active = '') => {
+  const link = (key, href, labelKey) => `<a href="${href}"${active === key ? ' class="is-current"' : ''}>${esc(at(l, labelKey))}</a>`;
+  return `${link('shops', '/admin', 'shops_h1')}${link('subscriptions', '/admin/subscriptions', 'nav_subscriptions')}${link('settings', '/admin/settings', 'settings')}<form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`;
+};
+
+const adminSettingsError = (error, code) =>
+  error && ['rate', 'password_current', 'password_short', 'password_match'].includes(code) ? banner('error', error) : '';
+
 const adminLoginPage = ({ error = null, lang = 'en' } = {}) => {
   const l = normalizeLang(lang);
   return layout({
@@ -1277,25 +1288,15 @@ const adminSubscriptionCard = (shop, l) => {
   </article>`;
 };
 
-const adminPage = (shops, baseUrl, { message = null, error = null, errorCode = '', okCode = '', lang = 'en' } = {}) => {
+const adminPage = (shops, baseUrl, { message = null, error = null, errorCode = '', lang = 'en' } = {}) => {
   const l = normalizeLang(lang);
   const code = String(errorCode || '');
-  const ok = String(okCode || '');
   const createError = error && ['shop', 'slug'].includes(code) ? banner('error', error) : '';
-  const settingsError = error && ['rate', 'password_current', 'password_short', 'password_match'].includes(code) ? banner('error', error) : '';
-  const settingsOk = message && ok === 'password_changed' ? banner('ok', message) : '';
-  const subError = error && code === 'subscription' ? banner('error', error) : '';
-  const subOk = message && ok === 'subscription_updated' ? banner('ok', message) : '';
-  const activeSubs = shops.filter((shop) => shop.subscription && shop.subscription.status === 'active');
-  const mrr = activeSubs.reduce((sum, shop) => sum + Number(shop.subscription.monthly_fee_jod || 0), 0);
-  const summary = activeSubs.length
-    ? `<span class="admin-sub-summary">${esc(at(l, 'sub_active_count', { n: activeSubs.length }))} · ${esc(at(l, 'sub_mrr', { amount: fmtMoney(mrr) }))}</span>`
-    : '';
   return layout({
     title: at(l, 'title'),
     lang: l,
     body: `
-  ${adminHeader(l, '/admin', `<form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
+  ${adminHeader(l, '/admin', adminNav(l, 'shops'))}
   <main class="admin-shell">
     ${banner('ok', message)}
     ${banner('error', error)}
@@ -1306,36 +1307,86 @@ const adminPage = (shops, baseUrl, { message = null, error = null, errorCode = '
       </div>
       <button type="button" class="btn btn--primary" data-dialog-open="createShopDialog">+ ${esc(at(l, 'add_shop'))}</button>
     </div>
-    <nav class="admin-tabs" aria-label="${esc(at(l, 'heading'))}">
-      <a href="#shops">${esc(at(l, 'shops_h1'))}</a>
-      <a href="#subscriptions">${esc(at(l, 'subscription_manager'))}</a>
-      <a href="#settings">${esc(at(l, 'settings'))}</a>
-    </nav>
     <section class="admin-shops" id="shops">
       ${shops.length
         ? shops.map((shop) => adminShopCard(shop, baseUrl, l)).join('')
         : `<div class="panel"><p class="empty">${esc(at(l, 'no_shops'))}</p></div>`}
     </section>
+  </main>
 
-    <section class="panel" id="subscriptions">
-      <div class="panel-head">
-        <div>
-          <h1>${esc(at(l, 'subscription_manager'))}</h1>
-          <p class="hint">${esc(at(l, 'subscription_sub'))}</p>
-        </div>
-        ${summary}
+  <dialog id="createShopDialog" class="admin-dialog" aria-labelledby="createShopDialogTitle">
+    <div class="admin-dialog-head">
+      <h1 id="createShopDialogTitle">${esc(at(l, 'create_shop'))}</h1>
+      <button type="button" class="admin-dialog-close" data-dialog-close aria-label="${esc(at(l, 'close'))}">×</button>
+    </div>
+    <div class="admin-dialog-body">
+      ${createError}
+      <form method="post" action="/admin/shops" class="admin-form">
+        <input type="hidden" name="lang" value="${l}">
+        ${adminShopFields(null, l)}
+        <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'create_btn'))}</button></div>
+      </form>
+    </div>
+  </dialog>`
+  });
+};
+
+const adminSubscriptionsPage = (shops, { message = null, error = null, errorCode = '', okCode = '', lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  const code = String(errorCode || '');
+  const ok = String(okCode || '');
+  const subError = error && ['subscription', 'not_found'].includes(code) ? banner('error', error) : '';
+  const subOk = message && ok === 'subscription_updated' ? banner('ok', message) : '';
+  const activeSubs = shops.filter((shop) => shop.subscription && shop.subscription.status === 'active');
+  const mrr = activeSubs.reduce((sum, shop) => sum + Number(shop.subscription.monthly_fee_jod || 0), 0);
+  const summary = activeSubs.length
+    ? `<span class="admin-sub-summary">${esc(at(l, 'sub_active_count', { n: activeSubs.length }))} · ${esc(at(l, 'sub_mrr', { amount: fmtMoney(mrr) }))}</span>`
+    : '';
+  return layout({
+    title: at(l, 'subscriptions_title'),
+    lang: l,
+    body: `
+  ${adminHeader(l, '/admin/subscriptions', adminNav(l, 'subscriptions'))}
+  <main class="admin-shell">
+    <div class="admin-hero">
+      <div>
+        <h1>${esc(at(l, 'subscription_manager'))}</h1>
+        <p class="muted">${esc(at(l, 'subscription_sub'))}</p>
       </div>
-      ${subOk}
-      ${subError}
+      ${summary}
+    </div>
+    ${subOk}
+    ${subError}
+    <section class="panel">
       ${shops.length
         ? `<div class="sub-grid">${shops.map((shop) => adminSubscriptionCard(shop, l)).join('')}</div>`
         : `<p class="empty">${esc(at(l, 'sub_empty'))}</p>`}
     </section>
+  </main>`
+  });
+};
 
-    <section class="panel" id="settings">
-      <div class="panel-head"><h1>${esc(at(l, 'settings'))}</h1></div>
-      ${settingsOk}
-      ${settingsError}
+const adminSettingsPage = ({ message = null, error = null, errorCode = '', okCode = '', lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  const code = String(errorCode || '');
+  const ok = String(okCode || '');
+  const settingsError = adminSettingsError(error, code);
+  const settingsOk = message && ok === 'password_changed' ? banner('ok', message) : '';
+  return layout({
+    title: at(l, 'settings_title'),
+    lang: l,
+    body: `
+  ${adminHeader(l, '/admin/settings', adminNav(l, 'settings'))}
+  <main class="admin-shell admin-shell--narrow">
+    <div class="admin-hero">
+      <div>
+        <h1>${esc(at(l, 'settings'))}</h1>
+        <p class="muted">${esc(at(l, 'sec_password'))}</p>
+      </div>
+    </div>
+    ${settingsOk}
+    ${settingsError}
+    <section class="panel">
       <h2 class="admin-settings-title">${esc(at(l, 'sec_password'))}</h2>
       <p class="hint admin-settings-hint">${esc(at(l, 'password_hint'))}</p>
       <form method="post" action="/admin/settings/password" class="admin-form admin-form--stack">
@@ -1355,22 +1406,7 @@ const adminPage = (shops, baseUrl, { message = null, error = null, errorCode = '
         <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'change_password_btn'))}</button></div>
       </form>
     </section>
-  </main>
-
-  <dialog id="createShopDialog" class="admin-dialog" aria-labelledby="createShopDialogTitle">
-    <div class="admin-dialog-head">
-      <h1 id="createShopDialogTitle">${esc(at(l, 'create_shop'))}</h1>
-      <button type="button" class="admin-dialog-close" data-dialog-close aria-label="${esc(at(l, 'close'))}">×</button>
-    </div>
-    <div class="admin-dialog-body">
-      ${createError}
-      <form method="post" action="/admin/shops" class="admin-form">
-        <input type="hidden" name="lang" value="${l}">
-        ${adminShopFields(null, l)}
-        <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'create_btn'))}</button></div>
-      </form>
-    </div>
-  </dialog>`
+  </main>`
   });
 };
 
@@ -1695,6 +1731,8 @@ module.exports = {
   adminText,
   adminLoginPage,
   adminPage,
+  adminSubscriptionsPage,
+  adminSettingsPage,
   adminEditShopPage,
   adminDailyLogPage,
   adminDailyLogDetailPage,

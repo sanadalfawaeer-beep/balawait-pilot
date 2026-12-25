@@ -397,6 +397,7 @@ input[dir="ltr"] { text-align: left; }
   flex-wrap: wrap;
 }
 .app-top-right a, .app-top-right .link-btn { font-size: 12px; font-weight: 700; }
+.app-top-right a.is-current { color: var(--cobalt); text-decoration: underline; text-underline-offset: 4px; }
 .app-top-right form { margin: 0; }
 .app-top .brand .mark { width: 34px; height: 34px; }
 .app-top .wordmark { font-size: 17px; }

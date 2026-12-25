@@ -633,6 +633,37 @@ app.get('/admin', async (c) => {
   return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, errorCode, okCode, lang }));
 });
 
+app.get('/admin/subscriptions', async (c) => {
+  const lang = adminLang(c);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  const [shops, subscriptions] = await Promise.all([db.listShops(c.env), db.listSubscriptions(c.env)]);
+  const subByShop = new Map(subscriptions.map((sub) => [String(sub.shop_id), sub]));
+  const withSubs = shops.map((shop) => ({ ...shop, subscription: subByShop.get(String(shop.id)) || null }));
+  const errorCode = String(c.req.query('err') || '');
+  const okCode = String(c.req.query('ok') || '');
+  return c.html(views.adminSubscriptionsPage(withSubs, {
+    message: adminMsg(lang, okCode),
+    error: adminMsg(lang, errorCode),
+    errorCode,
+    okCode,
+    lang
+  }));
+});
+
+app.get('/admin/settings', async (c) => {
+  const lang = adminLang(c);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  const errorCode = String(c.req.query('err') || '');
+  const okCode = String(c.req.query('ok') || '');
+  return c.html(views.adminSettingsPage({
+    message: adminMsg(lang, okCode),
+    error: adminMsg(lang, errorCode),
+    errorCode,
+    okCode,
+    lang
+  }));
+});
+
 app.post('/admin/login', async (c) => {
   const body = await readBody(c);
   const lang = adminLang(c, body);
@@ -691,22 +722,22 @@ app.post('/admin/settings/password', async (c) => {
   const lang = adminLang(c, body);
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   if (!rateLimit(`admin_pw:${clientKey(c)}`, 10, 15 * 60 * 1000)) {
-    return c.redirect('/admin?err=rate', 302);
+    return c.redirect('/admin/settings?err=rate', 302);
   }
   const current = String(body.current_password || '');
   const next = String(body.new_password || '');
   const confirm = String(body.confirm_password || '');
   if (!(await db.verifyAdminPassword(c.env, current))) {
-    return c.redirect('/admin?err=password_current', 302);
+    return c.redirect('/admin/settings?err=password_current', 302);
   }
   if (next.length < 8 || next.length > 200) {
-    return c.redirect('/admin?err=password_short', 302);
+    return c.redirect('/admin/settings?err=password_short', 302);
   }
   if (next !== confirm) {
-    return c.redirect('/admin?err=password_match', 302);
+    return c.redirect('/admin/settings?err=password_match', 302);
   }
   await db.setAdminPassword(c.env, next);
-  return c.redirect('/admin?ok=password_changed', 302);
+  return c.redirect('/admin/settings?ok=password_changed', 302);
 });
 
 app.post('/admin/shops/:slug/subscription', async (c) => {
@@ -714,7 +745,7 @@ app.post('/admin/shops/:slug/subscription', async (c) => {
   adminLang(c, body);
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
-  if (!shop) return c.redirect('/admin?err=not_found', 302);
+  if (!shop) return c.redirect('/admin/subscriptions?err=not_found', 302);
   const plan = String(body.plan || '').trim().slice(0, 60);
   const status = String(body.status || '').trim();
   const feeRaw = String(body.fee_jod == null ? '' : body.fee_jod).trim();
@@ -729,7 +760,7 @@ app.post('/admin/shops/:slug/subscription', async (c) => {
     (startedOn && !isDate(startedOn)) ||
     (renewsOn && !isDate(renewsOn))
   ) {
-    return c.redirect('/admin?err=subscription#subscriptions', 302);
+    return c.redirect('/admin/subscriptions?err=subscription', 302);
   }
   await db.setSubscription(c.env, shop.id, {
     plan,
@@ -739,7 +770,7 @@ app.post('/admin/shops/:slug/subscription', async (c) => {
     renewsOn: renewsOn || null,
     notes
   });
-  return c.redirect('/admin?ok=subscription_updated#subscriptions', 302);
+  return c.redirect('/admin/subscriptions?ok=subscription_updated', 302);
 });
 
 app.get('/admin/shops/:id/edit', async (c) => {

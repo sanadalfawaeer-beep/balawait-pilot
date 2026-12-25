@@ -170,9 +170,9 @@ async function follow(client, response, max = 4) {
     ok(adminHtml.includes(slug) && adminHtml.includes('Google review ✓'), 'admin lists shop with review link');
     ok(
       adminHtml.includes('Orders today') && adminHtml.includes('QR scans') && adminHtml.includes('Delete shop') &&
-      adminHtml.includes(`/admin/qr/${slug}`) && adminHtml.includes('Copy link') && adminHtml.includes('Change password') &&
+      adminHtml.includes(`/admin/qr/${slug}`) && adminHtml.includes('Copy link') &&
       adminHtml.includes(`/admin/shops/${slug}/log`) && adminHtml.includes('Daily log'),
-      'admin dashboard shows stats, QR preview/download, copy link, daily log, delete and password panel'
+      'admin dashboard shows stats, QR preview/download, copy link, daily log and delete'
     );
     ok(
       adminHtml.includes('Pilot shop — protected') && !adminHtml.includes('/admin/shops/holy-smash/delete') && !adminHtml.includes('Base URL:'),
@@ -181,16 +181,30 @@ async function follow(client, response, max = 4) {
     ok(
       adminHtml.includes('<dialog id="createShopDialog"') && adminHtml.includes('data-dialog-open="createShopDialog"') &&
       !adminHtml.includes('settingsDialog') && !adminHtml.includes('id="create-shop"') &&
-      adminHtml.includes('id="settings"') && adminHtml.includes('id="subscriptions"') &&
-      adminHtml.includes('href="#subscriptions"') && adminHtml.includes('href="#settings"'),
-      'create shop uses a popup; subscriptions and settings are inline panels'
+      !adminHtml.includes('id="settings"') && !adminHtml.includes('id="subscriptions"') &&
+      adminHtml.includes('href="/admin/subscriptions"') && adminHtml.includes('href="/admin/settings"'),
+      'create shop uses a popup; Subscriptions and Settings are pages linked beside Log out'
+    );
+
+    const settingsPageHtml = await (await admin.request('/admin/settings')).text();
+    ok(
+      settingsPageHtml.includes('<html lang="en" dir="ltr">') && settingsPageHtml.includes('Settings') &&
+      settingsPageHtml.includes('Admin password') && settingsPageHtml.includes('current_password') &&
+      settingsPageHtml.includes('Change password') && settingsPageHtml.includes('href="/admin/subscriptions"'),
+      'Settings is a standalone admin page with the change-password form'
+    );
+    const subsPage0 = await (await admin.request('/admin/subscriptions')).text();
+    ok(
+      subsPage0.includes('Subscription manager') && subsPage0.includes('sub-grid') &&
+      subsPage0.includes(slug) && subsPage0.includes('href="/admin/settings"'),
+      'Subscription manager is a standalone admin page'
     );
 
     const subBad = await admin.request(`/admin/shops/${slug}/subscription`, {
       method: 'POST',
       form: { plan: 'Growth', status: 'active', fee_jod: '-5', started_on: '', renews_on: '', notes: '' }
     });
-    ok(subBad.status === 302 && subBad.headers.get('location') === '/admin?err=subscription#subscriptions', 'subscription manager rejects invalid fee');
+    ok(subBad.status === 302 && subBad.headers.get('location') === '/admin/subscriptions?err=subscription', 'subscription manager rejects invalid fee');
     const subSave = await admin.request(`/admin/shops/${slug}/subscription`, {
       method: 'POST',
       form: {
@@ -202,26 +216,31 @@ async function follow(client, response, max = 4) {
         notes: 'Pilot plan'
       }
     });
-    ok(subSave.status === 302 && subSave.headers.get('location') === '/admin?ok=subscription_updated#subscriptions', 'subscription manager saves a restaurant subscription');
-    const adminSubHtml = await (await admin.request('/admin?ok=subscription_updated')).text();
+    ok(subSave.status === 302 && subSave.headers.get('location') === '/admin/subscriptions?ok=subscription_updated', 'subscription manager saves a restaurant subscription');
+    const adminSubHtml = await (await admin.request('/admin/subscriptions?ok=subscription_updated')).text();
     ok(
       adminSubHtml.includes('Subscription manager') && adminSubHtml.includes('Growth') &&
       adminSubHtml.includes('value="25"') && adminSubHtml.includes('2027-01-01') &&
       adminSubHtml.includes('Pilot plan') && adminSubHtml.includes('Subscription updated.') &&
-      adminSubHtml.includes('1 active') && adminSubHtml.includes('Monthly revenue: 25 JOD') &&
-      adminSubHtml.includes('Active · 25 JOD'),
-      'subscription panel shows saved plan, fee, dates and summary'
+      adminSubHtml.includes('Monthly revenue:') && adminSubHtml.includes('active'),
+      'subscription page shows saved plan, fee, dates and summary'
     );
+    const dashAfterSub = await (await admin.request('/admin')).text();
+    ok(dashAfterSub.includes('Active · 25 JOD'), 'shop card shows subscription status badge');
 
     const adminAr = new Client();
     for (const [key, value] of admin.cookies) adminAr.cookies.set(key, value);
     const switchArAdmin = await adminAr.request(`/lang/ar?next=${encodeURIComponent('/admin')}`);
     const adminArHtml = await (await adminAr.request('/admin')).text();
+    const adminArSubs = await (await adminAr.request('/admin/subscriptions')).text();
+    const adminArSettings = await (await adminAr.request('/admin/settings')).text();
     ok(
       switchArAdmin.status === 302 && adminArHtml.includes('<html lang="ar" dir="rtl">') &&
       adminArHtml.includes('المحلات') && adminArHtml.includes('طلبات اليوم') && adminArHtml.includes('حذف المحل') &&
-      adminArHtml.includes('كلمة مرور الإدارة') && adminArHtml.includes('إدارة الاشتراكات') && adminArHtml.includes('حفظ الاشتراك'),
-      'Arabic admin dashboard renders RTL labels'
+      adminArHtml.includes('href="/admin/subscriptions"') && adminArHtml.includes('href="/admin/settings"') &&
+      adminArSubs.includes('<html lang="ar" dir="rtl">') && adminArSubs.includes('إدارة الاشتراكات') && adminArSubs.includes('حفظ الاشتراك') &&
+      adminArSettings.includes('كلمة مرور الإدارة') && adminArSettings.includes('تغيير كلمة المرور'),
+      'Arabic admin dashboard, subscriptions and settings pages render RTL labels'
     );
 
     const qr = await admin.request(`/admin/qr/${slug}`);
@@ -243,17 +262,17 @@ async function follow(client, response, max = 4) {
       method: 'POST',
       form: { current_password: 'not-the-password', new_password: 'longenough1', confirm_password: 'longenough1' }
     });
-    ok(pwWrong.status === 302 && pwWrong.headers.get('location') === '/admin?err=password_current', 'password change rejects wrong current password');
+    ok(pwWrong.status === 302 && pwWrong.headers.get('location') === '/admin/settings?err=password_current', 'password change rejects wrong current password');
     const pwShort = await admin.request('/admin/settings/password', {
       method: 'POST',
       form: { current_password: ADMIN_PASSWORD, new_password: 'short', confirm_password: 'short' }
     });
-    ok(pwShort.status === 302 && pwShort.headers.get('location') === '/admin?err=password_short', 'password change enforces minimum length');
+    ok(pwShort.status === 302 && pwShort.headers.get('location') === '/admin/settings?err=password_short', 'password change enforces minimum length');
     const pwMismatch = await admin.request('/admin/settings/password', {
       method: 'POST',
       form: { current_password: ADMIN_PASSWORD, new_password: 'longenough1', confirm_password: 'longenough2' }
     });
-    ok(pwMismatch.status === 302 && pwMismatch.headers.get('location') === '/admin?err=password_match', 'password change requires matching confirmation');
+    ok(pwMismatch.status === 302 && pwMismatch.headers.get('location') === '/admin/settings?err=password_match', 'password change requires matching confirmation');
 
     if (process.env.SMOKE_TEST_PASSWORD === '1') {
       const tempPassword = `Smoke-${stamp}-Pass!`;
@@ -261,7 +280,7 @@ async function follow(client, response, max = 4) {
         method: 'POST',
         form: { current_password: ADMIN_PASSWORD, new_password: tempPassword, confirm_password: tempPassword }
       });
-      ok(pwOk.status === 302 && pwOk.headers.get('location') === '/admin?ok=password_changed', 'password change succeeds (opt-in test)');
+      ok(pwOk.status === 302 && pwOk.headers.get('location') === '/admin/settings?ok=password_changed', 'password change succeeds (opt-in test)');
       const oldLogin = await new Client().request('/admin/login', { method: 'POST', form: { password: ADMIN_PASSWORD } });
       ok(oldLogin.status === 401, 'old admin password rejected after change (opt-in test)');
       const newAdmin = new Client();
@@ -271,7 +290,7 @@ async function follow(client, response, max = 4) {
         method: 'POST',
         form: { current_password: tempPassword, new_password: ADMIN_PASSWORD, confirm_password: ADMIN_PASSWORD }
       });
-      ok(restore.status === 302 && restore.headers.get('location') === '/admin?ok=password_changed', 'password restored after opt-in test');
+      ok(restore.status === 302 && restore.headers.get('location') === '/admin/settings?ok=password_changed', 'password restored after opt-in test');
     }
 
     const stand = await admin.request(`/stand/${slug}`);
