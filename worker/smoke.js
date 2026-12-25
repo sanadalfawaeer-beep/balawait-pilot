@@ -163,8 +163,9 @@ async function follow(client, response, max = 4) {
     ok(adminHtml.includes(slug) && adminHtml.includes('Google review ✓'), 'admin lists shop with review link');
     ok(
       adminHtml.includes('Orders today') && adminHtml.includes('QR scans') && adminHtml.includes('Delete shop') &&
-      adminHtml.includes(`/admin/qr/${slug}`) && adminHtml.includes('Copy link') && adminHtml.includes('Change password'),
-      'admin dashboard shows stats, QR preview/download, copy link, delete and password panel'
+      adminHtml.includes(`/admin/qr/${slug}`) && adminHtml.includes('Copy link') && adminHtml.includes('Change password') &&
+      adminHtml.includes(`/admin/shops/${slug}/log`) && adminHtml.includes('Daily log'),
+      'admin dashboard shows stats, QR preview/download, copy link, daily log, delete and password panel'
     );
     ok(
       adminHtml.includes('Pilot shop — protected') && !adminHtml.includes('/admin/shops/holy-smash/delete') && !adminHtml.includes('Base URL:'),
@@ -459,6 +460,30 @@ async function follow(client, response, max = 4) {
     ok(enNotifyHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${enToken7}?step=notify`)}`), 'notify screen language toggle keeps the order context');
     const enStatusHtml = await (await english.request(`/o/${enToken7}`)).text();
     ok(enStatusHtml.includes('Estimated time') && enStatusHtml.includes('How was your experience?') && enStatusHtml.includes('Taking longer than expected') === false && enStatusHtml.includes('Order <bdi dir="ltr">#7</bdi>'), 'English status page renders with rating order number');
+
+    /* ---------- Daily log in the admin panel ---------- */
+    const logPage = await admin.request(`/admin/shops/${slug}/log`);
+    const logHtml = await logPage.text();
+    const logDateMatch = new RegExp(`/admin/shops/${slug}/log/(\\d{4}-\\d{2}-\\d{2})`).exec(logHtml);
+    ok(
+      logPage.status === 200 && logHtml.includes('Daily log') && logHtml.includes('Today') &&
+      logHtml.includes('Orders') && logHtml.includes('QR scans') && logHtml.includes('Unfinished') &&
+      logHtml.includes('4:00 AM (Amman time)'),
+      'admin daily log renders today row and reset explanation'
+    );
+    ok(Boolean(logDateMatch), 'daily log links each day to its detail page');
+    const logDay = logDateMatch ? logDateMatch[1] : '';
+    const dayDetail = await admin.request(`/admin/shops/${slug}/log/${logDay}`);
+    const dayDetailHtml = await dayDetail.text();
+    ok(
+      dayDetail.status === 200 && dayDetailHtml.includes('Orders that day') &&
+      dayDetailHtml.includes('#5') && dayDetailHtml.includes('#6') && dayDetailHtml.includes('#7') &&
+      dayDetailHtml.includes('Picked up') && dayDetailHtml.includes('Cancelled') && dayDetailHtml.includes('★ 5'),
+      'daily log day detail lists orders, statuses and ratings'
+    );
+    const logFuture = await admin.request(`/admin/shops/${slug}/log/2999-01-01`);
+    const logBadDate = await admin.request(`/admin/shops/${slug}/log/not-a-date`);
+    ok(logFuture.status === 302 && logBadDate.status === 404, 'daily log rejects invalid and future dates');
 
     /* ---------- Cleanup via admin delete ---------- */
     const del = await admin.request(`/admin/shops/${slug}/delete`, { method: 'POST' });

@@ -22,7 +22,8 @@ No order summary, no seller order creation, no POS replacement.
 - Health: https://dorakqr.com/health
 - Static assets (`/styles.css`, `/app.js`, `/sw.js`, icons, brand images) are served from `app/public` by Cloudflare Workers Static Assets from the CDN edge — they do not invoke the Worker and do not count toward the Worker request quota.
 - Dynamic HTML, API, manifests, QR SVGs and redirects run in the Worker (`worker/src/index.js`, Hono) with `worker/src/db.js` (D1 data layer) and `worker/src/push.js` (`@block65/webcrypto-web-push`, RFC 8291 `aes128gcm` + VAPID over Web Crypto, works in the Workers runtime).
-- **Database:** **Cloudflare D1** (SQLite) database `balawait-db`, ID `60b55ecf-cd3f-4425-b413-9cb2d93fdb33`, region WEUR. Schema in `worker/schema.sql` (tables: `shops`, `orders`, `events`, `daily_stats`, `push_subscriptions`, `settings`). All state — shops, orders, events, daily counters, push subscriptions, VAPID keys — persists in D1.
+- **Database:** **Cloudflare D1** (SQLite) database `balawait-db`, ID `60b55ecf-cd3f-4425-b413-9cb2d93fdb33`, region WEUR. Schema in `worker/schema.sql` (tables: `shops`, `orders`, `events`, `daily_stats`, `daily_logs`, `push_subscriptions`, `settings`). All state — shops, orders, events, daily counters, daily log archive, push subscriptions, VAPID keys — persists in D1.
+- **Daily reset + daily log:** the business day rolls over at **4:00 AM Amman time** (staff board, today's stats, order lookup and numbering reset automatically). A Cron Trigger (`5 1 * * *` UTC = 04:05 Amman) archives every finished day into `daily_logs`; the admin "Daily log" page (`/admin/shops/{slug}/log`) shows each day's totals and opens a per-order detail page. If the cron ever misses, opening the log page backfills missing days on demand.
 - **Worker config** (`worker/wrangler.toml`): D1 binding `DB`, vars `PUBLIC_BASE_URL=https://dorakqr.com` and `VAPID_SUBJECT=https://dorakqr.com`; secrets `SESSION_SECRET`, `ADMIN_PASSWORD`. VAPID keys are generated once with Web Crypto and stored in D1 `settings` (`vapid_keys`), unless `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` secrets are set.
 - **Deploy:** `cd worker; npx wrangler deploy`. First-time DB setup: `npx wrangler d1 execute balawait-db --remote --file=schema.sql`. Secrets: `npx wrangler secret put SESSION_SECRET` and `npx wrangler secret put ADMIN_PASSWORD`.
 - **Why Cloudflare for the pilot:** Workers Free gives **100,000 requests/day** (static CDN assets excluded), D1 Free gives **5M row reads/day, 100k row writes/day, 5 GB storage** — no daily quota cliff at café volume and no card required. If the pilot ever outgrows Free, Workers Paid is a flat **$5/month** (10M requests/month, D1 included), still far from usage-based Firestore Blaze billing.
@@ -41,7 +42,7 @@ npx wrangler d1 execute balawait-db --local --file=schema.sql   # first time / a
 npx wrangler dev --port 8787
 ```
 
-Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (102 checks; set `SMOKE_TEST_PASSWORD=1` locally to add 4 opt-in admin password change/restore checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
+Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (106 checks; set `SMOKE_TEST_PASSWORD=1` locally to add 4 opt-in admin password change/restore checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
 
 ### Legacy Node/Express + Firestore app
 
@@ -64,7 +65,8 @@ Open `http://localhost:3000`. For the Firestore emulator instead of production d
 | `/staff/holy-smash` | Holy Smash iPad board — PIN `1234` (change it) |
 | `/stand/holy-smash` | Printable A6 QR stand |
 | `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) — legacy Firestore seed/demo only; production D1 seeds only Holy Smash |
-| `/admin` | Admin dashboard (Arabic + English): per-shop today stats, QR preview/download, customer/staff/stand links, copy link, create/edit/delete shop (Holy Smash protected), change admin password |
+| `/admin` | Admin dashboard (Arabic + English): per-shop today stats, QR preview/download, customer/staff/stand links, copy link, daily log link, create/edit/delete shop (Holy Smash protected), change admin password |
+| `/admin/shops/{slug}/log` · `/admin/shops/{slug}/log/{date}` | Daily log — one row per finished day (orders, collected, cancelled, unfinished, QR scans, rating, avg prep, on-time %) + per-order detail page |
 | `/o/{token}` | Customer ETA / ready / rating page |
 | `/api/staff/{slug}/board` | Live board fragments (adaptive 4 → 7 → 10 s polling while visible, `?since=version` returns lightweight `unchanged` unless orders changed, zero requests while hidden, immediate on focus, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
@@ -130,6 +132,12 @@ Customer screens — lookup, notification confirmation, ETA, ready, rating — h
 
 Uses the shop's **default ETA** (`default_eta_min`, editable in `/admin`) copied to each tracking order. Per-order ETA / POS-provided ETA is a later addition.
 
+### Daily reset & daily log
+
+- **Reset every 24 hours:** the business day is Jordan time (`Asia/Amman`, UTC+3) with a **4:00 AM cutoff**. At 04:00 Amman the staff board, "today" stats, customer lookup and order-number day all reset automatically (`business_date` switches to the new date). Historical orders stay in D1 (and old `/o/{token}` links remain valid) rather than being deleted.
+- **Daily archive:** a Cron Trigger runs at **01:05 UTC (04:05 Amman)** and writes one `daily_logs` row per shop for each finished day that has orders: total, collected, cancelled, unfinished, ready count, ratings count/sum, QR scans, median prep, median handoff, on-time %. The same backfill runs on demand when an admin opens the daily log.
+- **Admin daily log:** each restaurant card has a **Daily log** button → `/admin/shops/{slug}/log` shows today's live row plus every archived day (newest first). Tapping a day opens `/admin/shops/{slug}/log/{date}` with that day's summary cards and per-order table (number, status, rating, ETA, created/ready/collected times). Both pages are Arabic/English and RTL-aware.
+
 ---
 
 ## Free-plan request budget
@@ -141,6 +149,7 @@ Designed to stay far below Cloudflare Workers Free **100,000 dynamic requests/da
 - **No pointless board version bumps:** opening the customer page (`page_open`), repeat lookups of an existing order, and status polls no longer bump `board_version`; only real order mutations (new tracking order, ready, collected, undo, cancel, rating) do, so open staff tabs don't refetch the day's orders for nothing.
 - **No presence writes:** `last_seen_at` was unused, so status polling no longer writes it (previously up to 2 D1 writes/min per open order).
 - **Admin page:** stats load once per admin page view; there is no auto-refresh or polling.
+- **Daily archive cron:** one scheduled invocation per day (`5 1 * * *` UTC); the daily log page only queries archived rows plus today's summary, and backfills only missing days.
 - **Static CDN:** `/styles.css`, `/app.js`, `/sw.js`, icons and brand images are served by Workers Static Assets without invoking the Worker.
 - **Expected usage:** roughly **25–35k dynamic Worker requests/day** in a busy day (≈10–15k customer polls + ≈10–16k staff polls + a few thousand page/API loads), well under 100k. D1 row reads stay under ~100k/day and writes ~3–5k/day. The only limit worth watching is the 100k/day Worker request cap; Workers Paid is a flat **$5/month** for 10M requests/month if the café ever runs many tablets all day.
 
@@ -159,7 +168,7 @@ $env:PUBLIC_BASE_URL = "http://localhost:8787"
 node smoke.js
 ```
 
-**102/102 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend); with `SMOKE_TEST_PASSWORD=1` locally, 4 extra opt-in checks cover a real admin password change → old password rejected → new password login → restore (106/106). Coverage: health/runtime, static CSS/app.js/service worker + request-budget polling constants, pilot shop seed/theme/manifest, DorakQR branding on customer footer + home page (and no public staff PIN), Holy Smash Google Maps place URL migration, admin login in Arabic (default) and English + toggle, admin dashboard stats/QR preview/download/copy link/delete + password panel, create/edit/delete shop + invalid Google URL rejection, protected pilot shop cannot be deleted, password-change validation (wrong current/short/mismatch), QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), no board version bump on customer page opens or repeat lookups, English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
+**106/106 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend); with `SMOKE_TEST_PASSWORD=1` locally, 4 extra opt-in checks cover a real admin password change → old password rejected → new password login → restore (110/110). Coverage: health/runtime, static CSS/app.js/service worker + request-budget polling constants, pilot shop seed/theme/manifest, DorakQR branding on customer footer + home page (and no public staff PIN), Holy Smash Google Maps place URL migration, admin login in Arabic (default) and English + toggle, admin dashboard stats/QR preview/download/copy link/daily log/delete + password panel, daily log today row + reset explanation + day detail page (orders, statuses, ratings) + invalid/future date rejection, create/edit/delete shop + invalid Google URL rejection, protected pilot shop cannot be deleted, password-change validation (wrong current/short/mismatch), QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), no board version bump on customer page opens or repeat lookups, English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
 
 ### Legacy Node + Firestore app
 

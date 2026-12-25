@@ -927,6 +927,38 @@ const ADMIN_T = {
   },
   protected_shop: { ar: 'محل التجربة محمي من الحذف', en: 'Pilot shop — protected' },
   qr_alt: { ar: 'رمز QR — {shop}', en: 'QR code — {shop}' },
+  daily_log: { ar: 'سجل الأيام', en: 'Daily log' },
+  log_title: { ar: 'سجل الأيام — {shop}', en: 'Daily log — {shop}' },
+  log_sub: {
+    ar: 'اللوحة والطلبات بتتصفّر كل يوم الساعة 4:00 الفجر (بتوقيت عمّان). كل يوم يخلص بينحفظ هون تلقائياً.',
+    en: 'Orders and the board reset daily at 4:00 AM (Amman time). Each finished day is saved here automatically.'
+  },
+  log_date_col: { ar: 'اليوم', en: 'Day' },
+  log_orders_col: { ar: 'الطلبات', en: 'Orders' },
+  log_collected_col: { ar: 'تم التسليم', en: 'Collected' },
+  log_cancelled_col: { ar: 'ملغي', en: 'Cancelled' },
+  log_leftover_col: { ar: 'غير مكتملة', en: 'Unfinished' },
+  log_scans_col: { ar: 'مسحات QR', en: 'QR scans' },
+  log_rating_col: { ar: 'التقييم', en: 'Rating' },
+  log_prep_col: { ar: 'متوسط التحضير', en: 'Avg prep' },
+  log_ontime_col: { ar: 'على الوقت', en: 'On time' },
+  log_empty: {
+    ar: 'ما في أيام مؤرشفة بعد — أول ما يخلص اليوم بينحفظ هون تلقائياً.',
+    en: 'No archived days yet — the first finished day will appear here automatically.'
+  },
+  log_live_chip: { ar: 'اليوم · مباشر', en: 'Today · Live' },
+  log_day_title: { ar: 'سجل {date} — {shop}', en: 'Daily log {date} — {shop}' },
+  log_back_to_log: { ar: 'رجوع للسجل', en: 'Back to log' },
+  log_orders_title: { ar: 'طلبات اليوم', en: 'Orders that day' },
+  log_order_col: { ar: 'الطلب', en: 'Order' },
+  log_status_col: { ar: 'الحالة', en: 'Status' },
+  log_eta_col: { ar: 'الوقت المتوقع', en: 'ETA' },
+  log_created_col: { ar: 'وقت الطلب', en: 'Created' },
+  log_ready_col: { ar: 'جاهز', en: 'Ready' },
+  log_collected_at_col: { ar: 'التسليم', en: 'Collected at' },
+  log_no_orders: { ar: 'ما في طلبات مسجلة بهذا اليوم.', en: 'No orders recorded on this day.' },
+  log_min_unit: { ar: 'د', en: 'min' },
+  log_orders_count: { ar: '{n} طلب', en: '{n} orders' },
   sec_password: { ar: 'كلمة مرور الإدارة', en: 'Admin password' },
   password_hint: {
     ar: 'بدّل كلمة المرور الافتراضية. لازم تكون 8 أحرف على الأقل.',
@@ -981,6 +1013,36 @@ const at = (lang, key, vars = null) => {
 };
 
 const adminText = (lang, code) => (ADMIN_CODES[code] ? at(lang, ADMIN_CODES[code]) : null);
+
+const fmtLogDate = (dateStr, lang) => {
+  const date = new Date(`${dateStr}T12:00:00+03:00`);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  const locale = normalizeLang(lang) === 'en' ? 'en-GB' : 'ar-JO-u-nu-latn';
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: TZ,
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    }).format(date);
+  } catch {
+    return dateStr;
+  }
+};
+
+const logRatingText = (row) => {
+  const count = Number(row && row.ratings_count ? row.ratings_count : 0);
+  if (!count) return '—';
+  return `★ ${(Number(row.rating_sum || 0) / count).toFixed(1)} (${count})`;
+};
+
+const logMinutesText = (value, l) => {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  return `${Number(value).toFixed(1)} ${at(l, 'log_min_unit')}`;
+};
+
+const logPercentText = (value) => (value == null || !Number.isFinite(Number(value)) ? '—' : `${Number(value)}%`);
 
 const adminHeader = (lang, next, actions = '') => {
   const l = normalizeLang(lang);
@@ -1103,6 +1165,7 @@ const adminShopCard = (shop, baseUrl, l) => {
         <a class="btn btn--secondary btn--sm" href="/s/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'customer_page'))}</a>
         <a class="btn btn--secondary btn--sm" href="/staff/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'staff_board'))}</a>
         <a class="btn btn--secondary btn--sm" href="/stand/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'stand_poster'))}</a>
+        <a class="btn btn--secondary btn--sm" href="/admin/shops/${esc(encodeURIComponent(slug))}/log">${esc(at(l, 'daily_log'))}</a>
         <a class="btn btn--secondary btn--sm" href="/admin/qr/${esc(encodeURIComponent(slug))}?download=1">${esc(at(l, 'download_qr'))}</a>
         <button type="button" class="btn btn--ghost btn--sm" data-copy-url="${esc(customerUrl)}" data-copied-label="${esc(at(l, 'copied'))}">${esc(at(l, 'copy_link'))}</button>
         ${isProtected
@@ -1198,6 +1261,139 @@ const adminEditShopPage = (shop, { message = null, error = null, lang = 'en' } =
         ${adminShopFields(shop, l)}
         <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'save_changes'))}</button></div>
       </form>
+    </section>
+  </main>`
+  });
+};
+
+const adminDailyLogPage = (shop, logs = [], { today = '', live = null, lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  const logPath = `/admin/shops/${encodeURIComponent(shop.slug)}/log`;
+  const closedRows = logs.filter((row) => row.business_date !== today);
+  const renderRow = (row, isToday) => {
+    const day = row.business_date;
+    const dayUrl = `${logPath}/${encodeURIComponent(day)}`;
+    return `
+      <tr class="${isToday ? 'is-today' : ''}">
+        <td>
+          <a href="${esc(dayUrl)}">${esc(fmtLogDate(day, l))}</a>
+          ${isToday ? `<span class="admin-chip admin-chip--live">${esc(at(l, 'log_live_chip'))}</span>` : ''}
+        </td>
+        <td class="num">${Number(row.total || 0)}</td>
+        <td class="num">${Number(row.collected || 0)}</td>
+        <td class="num">${Number(row.cancelled || 0)}</td>
+        <td class="num ${Number(row.leftover || 0) > 0 ? 'is-warn' : ''}">${Number(row.leftover || 0)}</td>
+        <td class="num">${Number(row.scans || 0)}</td>
+        <td class="num">${esc(logRatingText(row))}</td>
+        <td class="num">${esc(logMinutesText(row.median_prep_min, l))}</td>
+        <td class="num">${esc(logPercentText(row.on_time_pct))}</td>
+      </tr>`;
+  };
+  const todayRow = { ...(live || {}), business_date: today };
+  return layout({
+    title: at(l, 'log_title', { shop: shopName(shop, l) }),
+    lang: l,
+    body: `
+  ${adminHeader(l, logPath, `<a href="/admin">${esc(at(l, 'back_to_admin'))}</a><form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
+  <main class="admin-shell admin-shell--narrow">
+    <div class="admin-hero">
+      <div>
+        <h1>${esc(at(l, 'daily_log'))} — ${esc(shopName(shop, l))}</h1>
+        <p class="muted">${esc(at(l, 'log_sub'))}</p>
+      </div>
+      <a class="btn btn--secondary" href="/admin">${esc(at(l, 'back_to_admin'))}</a>
+    </div>
+    <section class="panel">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>${esc(at(l, 'log_date_col'))}</th>
+              <th>${esc(at(l, 'log_orders_col'))}</th>
+              <th>${esc(at(l, 'log_collected_col'))}</th>
+              <th>${esc(at(l, 'log_cancelled_col'))}</th>
+              <th>${esc(at(l, 'log_leftover_col'))}</th>
+              <th>${esc(at(l, 'log_scans_col'))}</th>
+              <th>${esc(at(l, 'log_rating_col'))}</th>
+              <th>${esc(at(l, 'log_prep_col'))}</th>
+              <th>${esc(at(l, 'log_ontime_col'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${today ? renderRow(todayRow, true) : ''}
+            ${closedRows.map((row) => renderRow(row, false)).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${closedRows.length === 0 ? `<p class="hint admin-log-empty">${esc(at(l, 'log_empty'))}</p>` : ''}
+    </section>
+  </main>`
+  });
+};
+
+const adminDailyLogDetailPage = (shop, date, summary = {}, orders = [], { lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  const logPath = `/admin/shops/${encodeURIComponent(shop.slug)}/log`;
+  const dateUrl = `${logPath}/${encodeURIComponent(date)}`;
+  const cards = [
+    [at(l, 'log_orders_col'), String(Number(summary.total || 0))],
+    [at(l, 'log_collected_col'), String(Number(summary.collected || 0))],
+    [at(l, 'log_cancelled_col'), String(Number(summary.cancelled || 0))],
+    [at(l, 'log_leftover_col'), String(Number(summary.leftover || 0))],
+    [at(l, 'log_scans_col'), String(Number(summary.scans || 0))],
+    [at(l, 'log_rating_col'), logRatingText(summary)],
+    [at(l, 'log_prep_col'), logMinutesText(summary.median_prep_min, l)],
+    [at(l, 'log_ontime_col'), logPercentText(summary.on_time_pct)]
+  ];
+  return layout({
+    title: at(l, 'log_day_title', { date: fmtLogDate(date, l), shop: shopName(shop, l) }),
+    lang: l,
+    body: `
+  ${adminHeader(l, dateUrl, `<a href="${esc(logPath)}">${esc(at(l, 'log_back_to_log'))}</a><form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
+  <main class="admin-shell admin-shell--narrow">
+    <div class="admin-hero">
+      <div>
+        <h1>${esc(at(l, 'daily_log'))} — ${esc(fmtLogDate(date, l))}</h1>
+        <p class="muted">${esc(shopName(shop, l))}</p>
+      </div>
+      <a class="btn btn--secondary" href="${esc(logPath)}">${esc(at(l, 'log_back_to_log'))}</a>
+    </div>
+    <section class="panel">
+      <div class="admin-day-grid">
+        ${cards.map(([label, value]) => `<div class="admin-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')}
+      </div>
+      <div class="panel-head">
+        <h1>${esc(at(l, 'log_orders_title'))}</h1>
+        <span class="hint">${esc(at(l, 'log_orders_count', { n: orders.length }))}</span>
+      </div>
+      ${orders.length ? `
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>${esc(at(l, 'log_order_col'))}</th>
+              <th>${esc(at(l, 'log_status_col'))}</th>
+              <th>${esc(at(l, 'log_rating_col'))}</th>
+              <th>${esc(at(l, 'log_eta_col'))}</th>
+              <th>${esc(at(l, 'log_created_col'))}</th>
+              <th>${esc(at(l, 'log_ready_col'))}</th>
+              <th>${esc(at(l, 'log_collected_at_col'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${orders.map((o) => `
+              <tr>
+                <td class="num"><strong>#${Number(o.display_number)}</strong></td>
+                <td>${esc(customerStatusLabel(o.status, l))}</td>
+                <td class="num">${o.rating ? `★ ${Number(o.rating)}` : '—'}</td>
+                <td class="num">${Number(o.eta_min)} ${esc(at(l, 'log_min_unit'))}</td>
+                <td class="num">${esc(fmtTime(o.created_at))}</td>
+                <td class="num">${o.ready_at ? esc(fmtTime(o.ready_at)) : '—'}</td>
+                <td class="num">${o.collected_at ? esc(fmtTime(o.collected_at)) : '—'}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : `<p class="empty">${esc(at(l, 'log_no_orders'))}</p>`}
     </section>
   </main>`
   });
@@ -1309,6 +1505,8 @@ module.exports = {
   adminLoginPage,
   adminPage,
   adminEditShopPage,
+  adminDailyLogPage,
+  adminDailyLogDetailPage,
   standPage,
   homePage,
   notFoundPage

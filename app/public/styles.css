@@ -772,6 +772,20 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
 .admin-login-card h1 { text-align: center; margin-top: 8px; }
 .admin-login-card > .muted { text-align: center; }
 #create-shop { scroll-margin-top: 86px; }
+.admin-chip--live { background: #E3F0FA; border-color: #BFD8EC; color: #1F4E78; margin-inline-start: 6px; }
+.admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 14px; background: var(--white); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
+.admin-table th, .admin-table td { padding: 9px 10px; text-align: start; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.admin-table thead th { background: var(--cream); font-size: 11px; font-weight: 700; color: var(--muted); }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table tbody tr.is-today td { background: #F3F8FC; }
+.admin-table .num { font-variant-numeric: tabular-nums; }
+.admin-table a { text-decoration: none; font-weight: 700; }
+.admin-table a:hover { text-decoration: underline; }
+.admin-table .is-warn { color: var(--red-ink); font-weight: 700; }
+.admin-day-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.admin-day-grid .admin-stat strong { font-size: 18px; }
+.admin-log-empty { margin-top: 10px; display: block; }
 .shop-list { display: flex; flex-direction: column; }
 .shop-row {
   display: flex;
@@ -797,6 +811,7 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
   .admin-qr img { width: 96px; height: 96px; }
   .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .admin-card-actions .btn { flex: 1 1 auto; }
+  .admin-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Login / home */

@@ -66,3 +66,21 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS daily_logs (
+  shop_id TEXT NOT NULL,
+  business_date TEXT NOT NULL,
+  total INTEGER NOT NULL DEFAULT 0,
+  collected INTEGER NOT NULL DEFAULT 0,
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  leftover INTEGER NOT NULL DEFAULT 0,
+  ready_count INTEGER NOT NULL DEFAULT 0,
+  ratings_count INTEGER NOT NULL DEFAULT 0,
+  rating_sum INTEGER NOT NULL DEFAULT 0,
+  scans INTEGER NOT NULL DEFAULT 0,
+  median_prep_min REAL,
+  median_handoff_min REAL,
+  on_time_pct INTEGER,
+  closed_at TEXT NOT NULL,
+  PRIMARY KEY (shop_id, business_date)
+);

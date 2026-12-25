@@ -499,6 +499,94 @@ async function statsForShop(env, shopId, date = businessDate(), preloaded = null
   };
 }
 
+/* ---------- Daily log (one summary row per closed business day) ---------- */
+
+async function dailyLogSummary(env, shopId, date) {
+  const orders = await listOrdersForDate(env, shopId, date);
+  const counters = await getDailyCounters(env, shopId, date);
+  const stats = await statsForShop(env, shopId, date, { orders, counters });
+  const ratings = orders
+    .map((o) => Number(o.rating))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 5);
+  const hasStatus = (status) => orders.filter((o) => o.status === status).length;
+  return {
+    business_date: date,
+    total: stats.total,
+    collected: hasStatus('collected'),
+    cancelled: hasStatus('cancelled'),
+    leftover: orders.filter((o) => ['new', 'preparing', 'ready'].includes(o.status)).length,
+    ready_count: orders.filter((o) => Boolean(o.ready_at)).length,
+    ratings_count: ratings.length,
+    rating_sum: ratings.reduce((a, b) => a + b, 0),
+    scans: Number(stats.scans || 0),
+    median_prep_min: stats.medianPrep,
+    median_handoff_min: stats.medianHandoff,
+    on_time_pct: stats.onTimePct
+  };
+}
+
+async function archiveDailyLog(env, shopId, date) {
+  const summary = await dailyLogSummary(env, shopId, date);
+  const closedAt = nowIso();
+  await run(
+    env,
+    `INSERT INTO daily_logs (shop_id, business_date, total, collected, cancelled, leftover, ready_count, ratings_count, rating_sum, scans, median_prep_min, median_handoff_min, on_time_pct, closed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(shop_id, business_date) DO UPDATE SET
+       total = excluded.total, collected = excluded.collected, cancelled = excluded.cancelled, leftover = excluded.leftover,
+       ready_count = excluded.ready_count, ratings_count = excluded.ratings_count, rating_sum = excluded.rating_sum,
+       scans = excluded.scans, median_prep_min = excluded.median_prep_min, median_handoff_min = excluded.median_handoff_min,
+       on_time_pct = excluded.on_time_pct, closed_at = excluded.closed_at`,
+    String(shopId), date,
+    summary.total, summary.collected, summary.cancelled, summary.leftover, summary.ready_count,
+    summary.ratings_count, summary.rating_sum, summary.scans,
+    summary.median_prep_min, summary.median_handoff_min, summary.on_time_pct, closedAt
+  );
+  return { ...summary, closed_at: closedAt };
+}
+
+/**
+ * Archive every past business day that has orders but no daily_logs row yet.
+ * Called by the daily cron (04:05 Amman) and on demand when the admin opens the daily log.
+ */
+async function ensureDailyLogs(env, shopId = null) {
+  const today = businessDate();
+  let shopIds;
+  if (shopId) {
+    shopIds = [String(shopId)];
+  } else {
+    const rows = await all(env, 'SELECT id FROM shops ORDER BY created_at ASC');
+    shopIds = rows.map((row) => String(row.id));
+  }
+  let archived = 0;
+  for (const id of shopIds) {
+    const missing = await all(
+      env,
+      `SELECT DISTINCT o.business_date AS d FROM orders o
+       WHERE o.shop_id = ? AND o.business_date < ?
+         AND NOT EXISTS (SELECT 1 FROM daily_logs l WHERE l.shop_id = o.shop_id AND l.business_date = o.business_date)
+       ORDER BY o.business_date ASC`,
+      id,
+      today
+    );
+    for (const row of missing) {
+      await archiveDailyLog(env, id, row.d);
+      archived += 1;
+    }
+  }
+  return archived;
+}
+
+async function listDailyLogs(env, shopId, limit = 60) {
+  const safeLimit = Math.max(1, Math.min(365, Number(limit) || 60));
+  return all(
+    env,
+    'SELECT * FROM daily_logs WHERE shop_id = ? ORDER BY business_date DESC LIMIT ?',
+    String(shopId),
+    safeLimit
+  );
+}
+
 /* ---------- Push subscriptions & settings ---------- */
 
 async function subscriptionId(env, orderId, endpoint) {
@@ -659,6 +747,10 @@ export {
   touchLastSeen,
   countOrderEvents,
   statsForShop,
+  dailyLogSummary,
+  archiveDailyLog,
+  ensureDailyLogs,
+  listDailyLogs,
   savePushSubscription,
   listPushSubscriptions,
   deletePushSubscription,

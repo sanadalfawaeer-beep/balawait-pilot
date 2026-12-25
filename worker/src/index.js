@@ -761,6 +761,41 @@ app.post('/admin/shops/:id/delete', async (c) => {
   return c.redirect('/admin?ok=shop_deleted', 302);
 });
 
+app.get('/admin/shops/:slug/log', async (c) => {
+  const lang = adminLang(c);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
+  if (!shop) return c.html(views.notFoundPage(), 404);
+  // Backfill any finished days that weren't archived yet (cron normally does this at 04:05 Amman).
+  await db.ensureDailyLogs(c.env, shop.id);
+  const today = db.businessDate();
+  const [live, logs] = await Promise.all([
+    db.dailyLogSummary(c.env, shop.id, today),
+    db.listDailyLogs(c.env, shop.id, 90)
+  ]);
+  return c.html(views.adminDailyLogPage(shop, logs, { today, live, lang }));
+});
+
+app.get('/admin/shops/:slug/log/:date', async (c) => {
+  const lang = adminLang(c);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
+  if (!shop) return c.html(views.notFoundPage(), 404);
+  const date = String(c.req.param('date') || '');
+  const logPath = `/admin/shops/${encodeURIComponent(shop.slug)}/log`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    return c.html(views.notFoundPage(), 404);
+  }
+  const today = db.businessDate();
+  if (date > today) return c.redirect(logPath, 302);
+  if (date < today) await db.ensureDailyLogs(c.env, shop.id);
+  const [summary, orders] = await Promise.all([
+    db.dailyLogSummary(c.env, shop.id, date),
+    db.listOrdersForDate(c.env, shop.id, date)
+  ]);
+  return c.html(views.adminDailyLogDetailPage(shop, date, summary, orders, { lang }));
+});
+
 app.get('/admin/qr/:slug', async (c) => {
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
@@ -791,4 +826,18 @@ app.get('/', (c) => c.html(views.homePage()));
 
 app.get('/health', (c) => c.json({ ok: true, at: db.nowIso(), db: 'd1', runtime: 'cloudflare-workers' }));
 
-export default app;
+/* ---------- Daily archive (cron at 04:05 Amman = 01:05 UTC) ---------- */
+
+async function runDailyArchive(env) {
+  await db.ensurePilotShop(env);
+  return db.ensureDailyLogs(env);
+}
+
+export default {
+  fetch: (request, env, executionCtx) => app.fetch(request, env, executionCtx),
+  async scheduled(event, env, executionCtx) {
+    executionCtx.waitUntil(
+      runDailyArchive(env).catch((error) => console.error('daily archive failed:', error && error.message))
+    );
+  }
+};

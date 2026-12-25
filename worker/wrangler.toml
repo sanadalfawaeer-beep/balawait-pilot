@@ -20,3 +20,7 @@ database_id = "60b55ecf-cd3f-4425-b413-9cb2d93fdb33"
 [vars]
 VAPID_SUBJECT = "https://dorakqr.com"
 PUBLIC_BASE_URL = "https://dorakqr.com"
+
+# Archive the finished business day right after the 04:00 Amman reset (01:05 UTC).
+[triggers]
+crons = ["5 1 * * *"]
