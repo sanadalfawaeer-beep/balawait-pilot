@@ -1149,8 +1149,8 @@ const adminShopCard = (shop, baseUrl, l) => {
       <div class="admin-shop-head">
         ${mark}
         <div class="admin-shop-titles">
-          <h2 dir="auto">${esc(shop.name_ar)}</h2>
-          ${shop.name_en ? `<p class="admin-shop-en" dir="ltr">${esc(shop.name_en)}</p>` : ''}
+          <h2>${esc(shop.name_ar)}</h2>
+          ${shop.name_en ? `<p class="admin-shop-en"><bdi dir="ltr">${esc(shop.name_en)}</bdi></p>` : ''}
           <div class="admin-shop-chips">
             <span class="admin-chip admin-chip--slug" dir="ltr">/${esc(slug)}</span>
             <span class="admin-chip">${esc(at(l, 'eta_short', { n: Number(shop.default_eta_min) }))}</span>
