@@ -362,7 +362,6 @@ app.get('/api/orders/:token', async (req, res) => {
   const order = await getOrderByToken(req.params.token);
   if (!order) return res.status(404).json({ error: 'not_found' });
   const shop = await getShopById(order.shop_id);
-  await touchLastSeen(order);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: order.status,

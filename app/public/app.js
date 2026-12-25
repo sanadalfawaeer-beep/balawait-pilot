@@ -1,10 +1,18 @@
 'use strict';
 
 (function () {
-  const CUSTOMER_POLL_VISIBLE_MS = 5000;
-  const CUSTOMER_POLL_HIDDEN_MS = 20000;
+  // Request-budget polling for Cloudflare Workers Free (100k dynamic requests/day):
+  // nothing polls while the tab is hidden (visibility/focus/online refresh immediately);
+  // customers poll slower once Web Push is active, slower again when ready, slow down after 30 min,
+  // and stop completely once collected/cancelled; staff board backs off while nothing changes.
+  const CUSTOMER_POLL_VISIBLE_MS = 8000;
+  const CUSTOMER_POLL_PUSH_MS = 14000;
+  const CUSTOMER_POLL_READY_MS = 12000;
+  const CUSTOMER_POLL_SLOW_MS = 60000;
+  const CUSTOMER_POLL_SLOW_AFTER_MS = 30 * 60 * 1000;
   const STAFF_POLL_VISIBLE_MS = 4000;
-  const STAFF_POLL_HIDDEN_MS = 20000;
+  const STAFF_POLL_STEPS_MS = [4000, 7000, 10000];
+  const STAFF_POLL_HIDDEN_MS = 60000;
 
   /* ---------- Shared helpers ---------- */
 
@@ -751,6 +759,9 @@
     }
 
     function showCollected() {
+      lastStatus = 'collected';
+      clearTimeout(pollTimer);
+      pollTimer = null;
       stopReadyAlert();
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-collected');
@@ -764,6 +775,9 @@
     }
 
     function showCancelled() {
+      lastStatus = 'cancelled';
+      clearTimeout(pollTimer);
+      pollTimer = null;
       stopReadyAlert();
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-cancelled');
@@ -815,9 +829,21 @@
     }
 
     let pollInFlight = false;
+    const pollStartedAt = Date.now();
+
+    function isTerminalStatus() {
+      return lastStatus === 'collected' || lastStatus === 'cancelled';
+    }
+
+    function customerPollMs() {
+      if (lastStatus === 'ready') return CUSTOMER_POLL_READY_MS;
+      if (Date.now() - pollStartedAt >= CUSTOMER_POLL_SLOW_AFTER_MS) return CUSTOMER_POLL_SLOW_MS;
+      return notifyMode === 'push' ? CUSTOMER_POLL_PUSH_MS : CUSTOMER_POLL_VISIBLE_MS;
+    }
 
     async function poll() {
-      if (pollInFlight) return;
+      pollTimer = null;
+      if (pollInFlight || document.hidden || isTerminalStatus()) return;
       pollInFlight = true;
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(token)}`, { cache: 'no-store' });
@@ -842,11 +868,15 @@
 
     function schedule() {
       clearTimeout(pollTimer);
-      pollTimer = setTimeout(poll, document.hidden ? CUSTOMER_POLL_HIDDEN_MS : CUSTOMER_POLL_VISIBLE_MS);
+      pollTimer = null;
+      if (document.hidden || isTerminalStatus()) return;
+      pollTimer = setTimeout(poll, customerPollMs());
     }
 
     function pollNow() {
       clearTimeout(pollTimer);
+      pollTimer = null;
+      if (document.hidden || isTerminalStatus()) return;
       poll();
     }
 
@@ -858,10 +888,13 @@
     }
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        wakeLock();
-        pollNow();
+      if (document.hidden) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+        return;
       }
+      wakeLock();
+      pollNow();
     });
 
     window.addEventListener('focus', () => {
@@ -1018,12 +1051,17 @@
     let inFlight = false;
     let suppressUntil = 0;
     let boardVersion = root.dataset.boardVersion || '';
+    let idleStep = 0;
 
     root.addEventListener('pointerdown', () => {
       suppressUntil = Date.now() + 800;
     }, { passive: true });
 
-    function schedule(ms = STAFF_POLL_VISIBLE_MS) {
+    function staffPollMs() {
+      return STAFF_POLL_STEPS_MS[Math.min(idleStep, STAFF_POLL_STEPS_MS.length - 1)];
+    }
+
+    function schedule(ms = staffPollMs()) {
       clearTimeout(pollTimer);
       pollTimer = setTimeout(poll, ms);
     }
@@ -1037,7 +1075,10 @@
         schedule(1200);
         return;
       }
-      if (inFlight) return;
+      if (inFlight) {
+        schedule(600);
+        return;
+      }
       inFlight = true;
       try {
         const sinceQuery = boardVersion !== '' ? `?since=${encodeURIComponent(boardVersion)}` : '';
@@ -1057,21 +1098,25 @@
         }
         if (data.version != null) boardVersion = String(data.version);
         if (data.unchanged) {
+          idleStep += 1;
           setConn('ok');
           return;
         }
+        idleStep = 0;
         apply(data);
         setConn('ok');
       } catch {
+        idleStep = 0;
         setConn('offline');
       } finally {
         inFlight = false;
-        schedule(STAFF_POLL_VISIBLE_MS);
+        schedule();
       }
     }
 
     function refreshNow() {
       if (document.hidden) return;
+      idleStep = 0;
       setConn('ok');
       schedule(150);
     }
@@ -1084,6 +1129,24 @@
     window.addEventListener('online', refreshNow);
 
     schedule(STAFF_POLL_VISIBLE_MS);
+  }
+
+  /* ---------- Admin: copy link buttons ---------- */
+
+  function initCopyButtons() {
+    document.querySelectorAll('[data-copy-url]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const url = btn.getAttribute('data-copy-url') || '';
+        const original = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(url);
+          btn.textContent = btn.getAttribute('data-copied-label') || 'Copied ✓';
+        } catch {
+          try { window.prompt('', url); } catch {}
+        }
+        setTimeout(() => { btn.textContent = original; }, 1600);
+      });
+    });
   }
 
   /* ---------- Elapsed ticker (works with replaced cards) ---------- */
@@ -1130,5 +1193,6 @@
     if (card) initCustomerStatus(card);
   }
   initStaffBoard();
+  initCopyButtons();
   initElapsedTicker();
 })();

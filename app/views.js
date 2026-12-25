@@ -870,122 +870,338 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null, lan
   });
 };
 
-/* ---------- Admin ---------- */
+/* ---------- Admin (Arabic + English) ---------- */
 
-const adminLoginPage = ({ error = null } = {}) => layout({
-  title: 'DorakQR admin',
-  body: `
-  <main class="center-shell">
-    <section class="customer-card login-card">
+const ADMIN_T = {
+  title: { ar: 'لوحة الإدارة — DorakQR', en: 'DorakQR admin' },
+  edit_title: { ar: 'تعديل {shop} — DorakQR', en: 'Edit {shop} — DorakQR' },
+  heading: { ar: 'الإدارة', en: 'Admin' },
+  home: { ar: 'الرئيسية', en: 'Home' },
+  login_h1: { ar: 'لوحة الإدارة', en: 'Admin' },
+  login_sub: { ar: 'أدخل كلمة مرور الإدارة للمتابعة.', en: 'Enter the admin password to continue.' },
+  password_label: { ar: 'كلمة المرور', en: 'Password' },
+  login_btn: { ar: 'دخول', en: 'Log in' },
+  logout: { ar: 'خروج', en: 'Log out' },
+  back_to_admin: { ar: 'رجوع للإدارة', en: 'Back to admin' },
+  all_shops: { ar: 'كل المحلات', en: 'All shops' },
+  shops_h1: { ar: 'المحلات', en: 'Shops' },
+  base_url_hint: { ar: 'روابط الـQR بتوجّه على {base}', en: 'QR codes point to {base}' },
+  add_shop: { ar: 'إضافة محل', en: 'Add a shop' },
+  create_shop: { ar: 'إضافة محل جديد', en: 'Create a new shop' },
+  create_btn: { ar: 'إضافة المحل', en: 'Create shop' },
+  edit_shop: { ar: 'تعديل المحل', en: 'Edit shop' },
+  save_changes: { ar: 'حفظ التعديلات', en: 'Save changes' },
+  no_shops: { ar: 'ما في محلات بعد — أضف أول محل من النموذج تحت.', en: 'No shops yet — add your first shop with the form below.' },
+  name_ar: { ar: 'الاسم بالعربي', en: 'Arabic name' },
+  name_en: { ar: 'الاسم بالإنجليزي', en: 'English name' },
+  slug: { ar: 'الرابط المختصر (slug)', en: 'Slug' },
+  pin: { ar: 'رمز الموظفين (4–8 أرقام)', en: 'Staff PIN (4–8 digits)' },
+  pin_keep: { ar: 'اتركه فاضي للإبقاء على الرمز الحالي', en: 'Leave blank to keep' },
+  eta: { ar: 'الوقت المتوقع (دقائق)', en: 'Default ETA (minutes)' },
+  google_review_url: { ar: 'رابط تقييم Google', en: 'Google review URL' },
+  google_review_hint: { ar: 'رابط صفحة المحل على Google Maps أو رابط التقييم.', en: 'Google Maps place page or review link.' },
+  theme: { ar: 'ثيم واجهة الزبون', en: 'Customer theme' },
+  theme_dorakqr: { ar: 'DorakQR (أزرق / كريمي)', en: 'DorakQR (cobalt / cream)' },
+  theme_holysmash: { ar: 'هولي سماش (أحمر / كريمي + شعار)', en: 'Holy Smash (red / cream + logo)' },
+  stat_orders: { ar: 'طلبات اليوم', en: 'Orders today' },
+  stat_preparing: { ar: 'قيد التحضير', en: 'Preparing' },
+  stat_ready: { ar: 'جاهز الآن', en: 'Ready now' },
+  stat_collected: { ar: 'تم التسليم', en: 'Collected' },
+  stat_scans: { ar: 'مسحات QR', en: 'QR scans' },
+  eta_short: { ar: 'ETA {n} د', en: 'ETA {n} min' },
+  theme_badge_hs: { ar: 'ثيم هولي سماش', en: 'Holy Smash theme' },
+  theme_badge_dq: { ar: 'ثيم DorakQR', en: 'DorakQR theme' },
+  review_ok: { ar: 'رابط Google ✓', en: 'Google review ✓' },
+  review_missing: { ar: 'بدون رابط Google', en: 'No Google review link' },
+  edit: { ar: 'تعديل', en: 'Edit' },
+  customer_page: { ar: 'واجهة الزبون', en: 'Customer page' },
+  staff_board: { ar: 'لوحة الموظفين', en: 'Staff board' },
+  stand_poster: { ar: 'بوستر QR', en: 'Stand poster' },
+  download_qr: { ar: 'تنزيل QR', en: 'Download QR' },
+  copy_link: { ar: 'نسخ الرابط', en: 'Copy link' },
+  copied: { ar: 'تم النسخ ✓', en: 'Copied ✓' },
+  delete_shop: { ar: 'حذف المحل', en: 'Delete shop' },
+  delete_confirm: {
+    ar: 'حذف {shop}؟ بينحذف معه كل الطلبات والإحصائيات وما في رجعة.',
+    en: 'Delete {shop}? All its orders and stats will be removed. This cannot be undone.'
+  },
+  protected_shop: { ar: 'محل التجربة محمي من الحذف', en: 'Pilot shop — protected' },
+  qr_alt: { ar: 'رمز QR — {shop}', en: 'QR code — {shop}' },
+  sec_password: { ar: 'كلمة مرور الإدارة', en: 'Admin password' },
+  password_hint: {
+    ar: 'بدّل كلمة المرور الافتراضية. لازم تكون 8 أحرف على الأقل.',
+    en: 'Change the default admin password. Use at least 8 characters.'
+  },
+  current_password: { ar: 'كلمة المرور الحالية', en: 'Current password' },
+  new_password: { ar: 'كلمة المرور الجديدة', en: 'New password' },
+  confirm_password: { ar: 'تأكيد كلمة المرور الجديدة', en: 'Confirm new password' },
+  change_password_btn: { ar: 'تغيير كلمة المرور', en: 'Change password' },
+  ok_shop_created: { ar: 'تم إنشاء المحل.', en: 'Shop created.' },
+  ok_shop_updated: { ar: 'تم تحديث المحل.', en: 'Shop updated.' },
+  ok_shop_deleted: { ar: 'تم حذف المحل.', en: 'Shop deleted.' },
+  ok_password_changed: { ar: 'تم تغيير كلمة مرور الإدارة.', en: 'Admin password changed.' },
+  err_admin: { ar: 'كلمة المرور غلط.', en: 'Wrong password.' },
+  err_rate: { ar: 'محاولات كثيرة. جرّب بعد شوي.', en: 'Too many attempts. Try again shortly.' },
+  err_server: { ar: 'صار خطأ. جرّب مرة ثانية.', en: 'Something went wrong. Try again.' },
+  err_shop: { ar: 'بيانات المحل ناقصة أو رابط Google غير صالح.', en: 'Shop details are incomplete or the Google link is invalid.' },
+  err_slug: { ar: 'الرابط المختصر مستخدم أو غير صالح.', en: 'That slug is already used or invalid.' },
+  err_protected: { ar: 'هذا المحل محمي ولا يمكن حذفه.', en: 'This shop is protected and cannot be deleted.' },
+  err_password_current: { ar: 'كلمة المرور الحالية غلط.', en: 'Current password is incorrect.' },
+  err_password_short: { ar: 'كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل.', en: 'New password must be at least 8 characters.' },
+  err_password_match: { ar: 'كلمة المرور الجديدة وتأكيدها مش متطابقين.', en: 'New password and confirmation do not match.' },
+  err_not_found: { ar: 'المحل مش موجود.', en: 'Shop not found.' }
+};
+
+const ADMIN_CODES = {
+  shop_created: 'ok_shop_created',
+  shop_updated: 'ok_shop_updated',
+  shop_deleted: 'ok_shop_deleted',
+  password_changed: 'ok_password_changed',
+  admin: 'err_admin',
+  rate: 'err_rate',
+  server: 'err_server',
+  shop: 'err_shop',
+  slug: 'err_slug',
+  protected: 'err_protected',
+  password_current: 'err_password_current',
+  password_short: 'err_password_short',
+  password_match: 'err_password_match',
+  not_found: 'err_not_found'
+};
+
+const at = (lang, key, vars = null) => {
+  const entry = ADMIN_T[key];
+  let text = entry ? entry[normalizeLang(lang)] : key;
+  if (vars) {
+    Object.keys(vars).forEach((name) => {
+      text = text.replace(new RegExp(`\\{${name}\\}`, 'g'), String(vars[name]));
+    });
+  }
+  return text;
+};
+
+const adminText = (lang, code) => (ADMIN_CODES[code] ? at(lang, ADMIN_CODES[code]) : null);
+
+const adminHeader = (lang, next, actions = '') => {
+  const l = normalizeLang(lang);
+  return `
+  <header class="app-top app-top--admin">
+    <div class="app-top-inner">
       ${brand()}
-      <h1>Admin</h1>
-      <p class="muted">DorakQR pilot controls.</p>
-      ${banner('error', error)}
-      <form method="post" action="/admin/login" class="lookup-form">
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" required autofocus autocomplete="current-password">
-        <button class="btn btn--primary btn--block">Log in</button>
-      </form>
-    </section>
-  </main>`
-});
+      <div class="app-top-right">
+        <span class="shop-label">${esc(at(l, 'heading'))}</span>
+        ${actions}
+        ${langToggle(l, next, 'lang-toggle--header')}
+      </div>
+    </div>
+  </header>`;
+};
 
-const adminShopFields = (shop = null) => {
+const adminLoginPage = ({ error = null, lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  return layout({
+    title: at(l, 'title'),
+    lang: l,
+    body: `
+  <main class="center-shell">
+    <div class="customer-wrap">
+      <div class="customer-topbar">${langToggle(l, '/admin')}</div>
+      <section class="customer-card login-card admin-login-card">
+        ${brand()}
+        <h1>${esc(at(l, 'login_h1'))}</h1>
+        <p class="muted">${esc(at(l, 'login_sub'))}</p>
+        ${banner('error', error)}
+        <form method="post" action="/admin/login" class="admin-login-form">
+          <input type="hidden" name="lang" value="${l}">
+          <div class="field">
+            <label for="password">${esc(at(l, 'password_label'))}</label>
+            <input id="password" name="password" type="password" required autofocus autocomplete="current-password">
+          </div>
+          <button class="btn btn--primary btn--block">${esc(at(l, 'login_btn'))}</button>
+        </form>
+        <p class="hint"><a href="/">${esc(at(l, 'home'))}</a></p>
+      </section>
+    </div>
+  </main>`
+  });
+};
+
+const adminShopFields = (shop, l) => {
   const themeValue = shop && shop.theme === 'holysmash' ? 'holysmash' : 'balawait';
   return `
-  <div class="field"><label>Arabic name</label><input name="name_ar" required placeholder="كافيه الرابية" value="${shop ? esc(shop.name_ar) : ''}"></div>
-  <div class="field"><label>English name</label><input name="name_en" placeholder="Al Rabieh Café" value="${shop && shop.name_en ? esc(shop.name_en) : ''}"></div>
-  <div class="field"><label>Slug</label><input name="slug" required pattern="[a-z0-9-]{2,30}" placeholder="rabieh" value="${shop ? esc(shop.slug) : ''}" ${shop ? 'readonly' : ''}></div>
-  <div class="field"><label>PIN (4–8 digits)</label><input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="${shop ? 'Leave blank to keep' : '1234'}" ${shop ? '' : 'required'}></div>
-  <div class="field"><label>Default ETA (min)</label><input name="eta" type="number" min="1" max="45" value="${shop ? Number(shop.default_eta_min) : 7}"></div>
-  <div class="field field--wide">
-    <label>Google review URL</label>
-    <input name="google_review_url" type="url" dir="ltr" placeholder="https://g.page/r/.../review"
-           value="${shop && shop.google_review_url ? esc(shop.google_review_url) : ''}">
+  <div class="field">
+    <label for="name_ar">${esc(at(l, 'name_ar'))}</label>
+    <input id="name_ar" name="name_ar" dir="auto" required placeholder="هولي سماش برجر" value="${shop ? esc(shop.name_ar) : ''}">
   </div>
-  <div class="field field--wide">
-    <label>Customer theme</label>
-    <select name="theme">
-      <option value="balawait" ${themeValue === 'balawait' ? 'selected' : ''}>DorakQR (cobalt / cream)</option>
-      <option value="holysmash" ${themeValue === 'holysmash' ? 'selected' : ''}>Holy Smash (red / cream + logo)</option>
+  <div class="field">
+    <label for="name_en">${esc(at(l, 'name_en'))}</label>
+    <input id="name_en" name="name_en" dir="ltr" placeholder="Holy Smash Burger" value="${shop && shop.name_en ? esc(shop.name_en) : ''}">
+  </div>
+  <div class="field">
+    <label for="slug">${esc(at(l, 'slug'))}</label>
+    <input id="slug" name="slug" dir="ltr" required pattern="[a-z0-9-]{2,30}" placeholder="holy-smash" value="${shop ? esc(shop.slug) : ''}" ${shop ? 'readonly' : ''}>
+  </div>
+  <div class="field">
+    <label for="pin">${esc(at(l, 'pin'))}</label>
+    <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="${shop ? esc(at(l, 'pin_keep')) : '1234'}" ${shop ? '' : 'required'} autocomplete="off">
+  </div>
+  <div class="field">
+    <label for="eta">${esc(at(l, 'eta'))}</label>
+    <input id="eta" name="eta" type="number" min="1" max="45" value="${shop ? Number(shop.default_eta_min) : 7}">
+  </div>
+  <div class="field">
+    <label for="theme">${esc(at(l, 'theme'))}</label>
+    <select id="theme" name="theme">
+      <option value="balawait" ${themeValue === 'balawait' ? 'selected' : ''}>${esc(at(l, 'theme_dorakqr'))}</option>
+      <option value="holysmash" ${themeValue === 'holysmash' ? 'selected' : ''}>${esc(at(l, 'theme_holysmash'))}</option>
     </select>
+  </div>
+  <div class="field field--full">
+    <label for="google_review_url">${esc(at(l, 'google_review_url'))}</label>
+    <input id="google_review_url" name="google_review_url" type="url" dir="ltr" placeholder="https://g.page/r/.../review" value="${shop && shop.google_review_url ? esc(shop.google_review_url) : ''}">
+    <span class="hint">${esc(at(l, 'google_review_hint'))}</span>
   </div>`;
 };
 
-const adminPage = (shops, baseUrl, { message = null, error = null } = {}) => layout({
-  title: 'DorakQR admin',
-  body: `
-  <header class="app-top">
-    <div class="app-top-inner">
-      ${brand()}
-      <div class="app-top-right">
-        <span class="shop-label">Admin</span>
-        <form method="post" action="/admin/logout"><button class="link-btn">Log out</button></form>
+const adminShopCard = (shop, baseUrl, l) => {
+  const theme = themeOf(shop);
+  const stats = shop.stats || {};
+  const slug = shop.slug;
+  const isProtected = slug === 'holy-smash';
+  const mark = theme.key === 'holysmash'
+    ? `<span class="admin-shop-mark admin-shop-mark--logo"><img src="${theme.logoRed}" alt=""></span>`
+    : `<span class="admin-shop-mark"><span>D</span></span>`;
+  const statItems = [
+    [at(l, 'stat_orders'), Number(stats.total || 0)],
+    [at(l, 'stat_preparing'), Number(stats.preparingNow || 0)],
+    [at(l, 'stat_ready'), Number(stats.readyNow || 0)],
+    [at(l, 'stat_collected'), Number(stats.collected || 0)],
+    [at(l, 'stat_scans'), Number(stats.scans || 0)]
+  ];
+  const customerUrl = `${baseUrl}/s/${slug}`;
+  return `
+  <article class="admin-shop-card">
+    <div class="admin-shop-main">
+      <div class="admin-shop-head">
+        ${mark}
+        <div class="admin-shop-titles">
+          <h2 dir="auto">${esc(shop.name_ar)}</h2>
+          ${shop.name_en ? `<p class="admin-shop-en" dir="ltr">${esc(shop.name_en)}</p>` : ''}
+          <div class="admin-shop-chips">
+            <span class="admin-chip admin-chip--slug" dir="ltr">/${esc(slug)}</span>
+            <span class="admin-chip">${esc(at(l, 'eta_short', { n: Number(shop.default_eta_min) }))}</span>
+            <span class="admin-chip ${theme.key === 'holysmash' ? 'admin-chip--hs' : 'admin-chip--dq'}">${esc(at(l, theme.key === 'holysmash' ? 'theme_badge_hs' : 'theme_badge_dq'))}</span>
+            <span class="admin-chip ${shop.google_review_url ? 'admin-chip--ok' : 'admin-chip--warn'}">${esc(at(l, shop.google_review_url ? 'review_ok' : 'review_missing'))}</span>
+          </div>
+        </div>
+      </div>
+      <div class="admin-stats">
+        ${statItems.map(([label, value]) => `<div class="admin-stat"><span>${esc(label)}</span><strong>${value}</strong></div>`).join('')}
+      </div>
+      <div class="admin-card-actions">
+        <a class="btn btn--primary btn--sm" href="/admin/shops/${esc(encodeURIComponent(shop.id))}/edit">${esc(at(l, 'edit'))}</a>
+        <a class="btn btn--secondary btn--sm" href="/s/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'customer_page'))}</a>
+        <a class="btn btn--secondary btn--sm" href="/staff/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'staff_board'))}</a>
+        <a class="btn btn--secondary btn--sm" href="/stand/${esc(encodeURIComponent(slug))}" target="_blank" rel="noopener">${esc(at(l, 'stand_poster'))}</a>
+        <a class="btn btn--secondary btn--sm" href="/admin/qr/${esc(encodeURIComponent(slug))}?download=1">${esc(at(l, 'download_qr'))}</a>
+        <button type="button" class="btn btn--ghost btn--sm" data-copy-url="${esc(customerUrl)}" data-copied-label="${esc(at(l, 'copied'))}">${esc(at(l, 'copy_link'))}</button>
+        ${isProtected
+          ? `<span class="admin-chip admin-chip--protected">${esc(at(l, 'protected_shop'))}</span>`
+          : `<form method="post" action="/admin/shops/${esc(encodeURIComponent(shop.id))}/delete" class="admin-inline-form" data-confirm="${esc(at(l, 'delete_confirm', { shop: shop.name_ar }))}">
+              <input type="hidden" name="lang" value="${l}">
+              <button type="submit" class="btn btn--danger btn--sm">${esc(at(l, 'delete_shop'))}</button>
+            </form>`}
       </div>
     </div>
-  </header>
+    <div class="admin-qr">
+      <img src="/admin/qr/${esc(encodeURIComponent(slug))}" alt="${esc(at(l, 'qr_alt', { shop: shop.name_ar }))}" width="144" height="144" loading="lazy">
+      <a class="hint" href="/admin/qr/${esc(encodeURIComponent(slug))}?download=1">${esc(at(l, 'download_qr'))}</a>
+    </div>
+  </article>`;
+};
+
+const adminPage = (shops, baseUrl, { message = null, error = null, lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  return layout({
+    title: at(l, 'title'),
+    lang: l,
+    body: `
+  ${adminHeader(l, '/admin', `<form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
   <main class="admin-shell">
     ${banner('ok', message)}
     ${banner('error', error)}
-    <div class="banner banner--info">
-      Base URL: <code>${esc(baseUrl)}</code> — QR codes point here. If you are on localhost, open this page via your LAN IP (or set <code>PUBLIC_BASE_URL</code>) before printing.
+    <div class="admin-hero">
+      <div>
+        <h1>${esc(at(l, 'shops_h1'))}</h1>
+        <p class="muted">${esc(at(l, 'base_url_hint', { base: baseUrl }))}</p>
+      </div>
+      <a class="btn btn--primary" href="#create-shop">+ ${esc(at(l, 'add_shop'))}</a>
     </div>
-
-    <section class="panel">
-      <div class="panel-head"><h1>Create shop</h1></div>
+    <section class="admin-shops">
+      ${shops.length
+        ? shops.map((shop) => adminShopCard(shop, baseUrl, l)).join('')
+        : `<div class="panel"><p class="empty">${esc(at(l, 'no_shops'))}</p></div>`}
+    </section>
+    <section class="panel" id="create-shop">
+      <div class="panel-head"><h1>${esc(at(l, 'create_shop'))}</h1></div>
       <form method="post" action="/admin/shops" class="admin-form">
-        ${adminShopFields(null)}
-        <button class="btn btn--primary" type="submit">Create shop</button>
+        <input type="hidden" name="lang" value="${l}">
+        ${adminShopFields(null, l)}
+        <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'create_btn'))}</button></div>
       </form>
     </section>
-
-    <section class="panel">
-      <div class="panel-head"><h1>Shops</h1><span class="hint">${shops.length}</span></div>
-      <div class="shop-list">
-        ${shops.map((shop) => `
-          <div class="shop-row">
-            <div>
-              <strong>${esc(shop.name_ar)}</strong>
-              <span class="hint">${esc(shop.slug)} · ETA ${Number(shop.default_eta_min)} د · ${shop.theme === 'holysmash' ? 'Holy Smash theme' : 'DorakQR theme'} · ${shop.google_review_url ? 'Google review ✓' : 'no Google review link'}</span>
-            </div>
-            <div class="shop-links">
-              <a href="/admin/shops/${esc(encodeURIComponent(shop.id))}/edit">Edit</a>
-              <a href="/s/${esc(shop.slug)}" target="_blank" rel="noopener">Customer</a>
-              <a href="/staff/${esc(shop.slug)}" target="_blank" rel="noopener">Staff</a>
-              <a href="/stand/${esc(shop.slug)}" target="_blank" rel="noopener">Stand</a>
-              <a href="/admin/qr/${esc(shop.slug)}" target="_blank" rel="noopener">QR SVG</a>
-            </div>
-          </div>`).join('')}
-      </div>
+    <section class="panel admin-password-panel">
+      <div class="panel-head"><h1>${esc(at(l, 'sec_password'))}</h1></div>
+      <p class="hint">${esc(at(l, 'password_hint'))}</p>
+      <form method="post" action="/admin/settings/password" class="admin-form">
+        <input type="hidden" name="lang" value="${l}">
+        <div class="field">
+          <label for="current_password">${esc(at(l, 'current_password'))}</label>
+          <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label for="new_password">${esc(at(l, 'new_password'))}</label>
+          <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="200" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="confirm_password">${esc(at(l, 'confirm_password'))}</label>
+          <input id="confirm_password" name="confirm_password" type="password" required minlength="8" maxlength="200" autocomplete="new-password">
+        </div>
+        <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'change_password_btn'))}</button></div>
+      </form>
     </section>
   </main>`
-});
+  });
+};
 
-const adminEditShopPage = (shop, { message = null, error = null } = {}) => layout({
-  title: `Edit ${shop.name_ar} — DorakQR admin`,
-  body: `
-  <header class="app-top">
-    <div class="app-top-inner">
-      ${brand()}
-      <div class="app-top-right">
-        <span class="shop-label">Admin</span>
-        <a href="/admin">Back to admin</a>
-        <form method="post" action="/admin/logout"><button class="link-btn">Log out</button></form>
-      </div>
-    </div>
-  </header>
-  <main class="admin-shell">
+const adminEditShopPage = (shop, { message = null, error = null, lang = 'en' } = {}) => {
+  const l = normalizeLang(lang);
+  const editPath = `/admin/shops/${encodeURIComponent(shop.id)}/edit`;
+  return layout({
+    title: at(l, 'edit_title', { shop: shopName(shop, l) }),
+    lang: l,
+    body: `
+  ${adminHeader(l, editPath, `<a href="/admin">${esc(at(l, 'back_to_admin'))}</a><form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
+  <main class="admin-shell admin-shell--narrow">
     ${banner('ok', message)}
     ${banner('error', error)}
     <section class="panel">
-      <div class="panel-head"><h1>Edit shop — ${esc(shop.name_ar)}</h1><a class="link-btn" href="/admin">All shops</a></div>
+      <div class="panel-head">
+        <div>
+          <h1>${esc(at(l, 'edit_shop'))}</h1>
+          <p class="hint">${esc(shop.name_ar)}${shop.name_en ? ` · ${esc(shop.name_en)}` : ''}</p>
+        </div>
+        <a class="link-btn" href="/admin">${esc(at(l, 'all_shops'))}</a>
+      </div>
       <form method="post" action="/admin/shops/${esc(encodeURIComponent(shop.id))}" class="admin-form">
-        ${adminShopFields(shop)}
-        <button class="btn btn--primary" type="submit">Save changes</button>
+        <input type="hidden" name="lang" value="${l}">
+        ${adminShopFields(shop, l)}
+        <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'save_changes'))}</button></div>
       </form>
     </section>
   </main>`
-});
+  });
+};
 
 /* ---------- Stand / home / 404 ---------- */
 
@@ -1089,6 +1305,7 @@ module.exports = {
   staffBoardPage,
   staffBoardSections,
   orderCard,
+  adminText,
   adminLoginPage,
   adminPage,
   adminEditShopPage,

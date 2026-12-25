@@ -89,8 +89,20 @@ async function follow(client, response, max = 4) {
     const css = await fetch(`${BASE}/styles.css`);
     const appjs = await fetch(`${BASE}/app.js`);
     const sw = await fetch(`${BASE}/sw.js`);
-    ok(css.status === 200 && (await css.text()).includes('.theme-holysmash'), 'static CSS served');
-    ok(appjs.status === 200 && (await appjs.text()).includes('primeAlerts'), 'static app.js served');
+    const cssText = await css.text();
+    const appjsText = await appjs.text();
+    ok(css.status === 200 && cssText.includes('.theme-holysmash') && cssText.includes('.admin-shop-card'), 'static CSS served with admin redesign');
+    ok(
+      appjs.status === 200 && appjsText.includes('primeAlerts') &&
+      appjsText.includes('CUSTOMER_POLL_VISIBLE_MS = 8000') &&
+      appjsText.includes('CUSTOMER_POLL_PUSH_MS = 14000') &&
+      appjsText.includes('CUSTOMER_POLL_READY_MS = 12000') &&
+      appjsText.includes('CUSTOMER_POLL_SLOW_MS = 60000') &&
+      appjsText.includes('STAFF_POLL_STEPS_MS = [4000, 7000, 10000]') &&
+      appjsText.includes('isTerminalStatus') &&
+      appjsText.includes('initCopyButtons'),
+      'static app.js served with request-budget polling and admin helpers'
+    );
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification'), 'service worker served');
     const pilot = await (await fetch(`${BASE}/s/holy-smash`)).text();
@@ -103,13 +115,27 @@ async function follow(client, response, max = 4) {
     const pilotShop = await (await fetch(`${BASE}/o/nope`)).status;
     ok(pilotShop === 404, 'unknown order returns 404');
 
-    /* ---------- Admin & shop ---------- */
+    /* ---------- Admin (Arabic + English) & shop ---------- */
+    const adminDefault = new Client();
+    const adminPage0 = await adminDefault.request('/admin');
+    const adminPage0Html = await adminPage0.text();
+    ok(
+      adminPage0.status === 200 && adminPage0Html.includes('<html lang="ar" dir="rtl">') &&
+      adminPage0Html.includes('لوحة الإدارة') && adminPage0Html.includes('class="lang-toggle"'),
+      'admin login page defaults to Arabic with language toggle'
+    );
+
     admin = new Client();
-    const adminPage0 = await admin.request('/admin');
-    ok(adminPage0.status === 200 && (await adminPage0.text()).includes('Log in'), 'admin login page');
+    const switchEnAdmin = await admin.request(`/lang/en?next=${encodeURIComponent('/admin')}`);
+    const adminLoginEnHtml = await (await admin.request('/admin')).text();
+    ok(
+      switchEnAdmin.status === 302 && adminLoginEnHtml.includes('<html lang="en" dir="ltr">') &&
+      adminLoginEnHtml.includes('Log in') && adminLoginEnHtml.includes('class="lang-toggle"'),
+      'admin login page supports English'
+    );
 
     const badLogin = await admin.request('/admin/login', { method: 'POST', form: { password: 'wrong' } });
-    ok(badLogin.status === 401, 'admin rejects wrong password');
+    ok(badLogin.status === 401 && (await badLogin.text()).includes('Wrong password.'), 'admin rejects wrong password');
 
     const login = await admin.request('/admin/login', { method: 'POST', form: { password: ADMIN_PASSWORD } });
     ok(login.status === 302 && login.headers.get('location') === '/admin', 'admin login');
@@ -135,10 +161,76 @@ async function follow(client, response, max = 4) {
 
     const adminHtml = await (await admin.request('/admin')).text();
     ok(adminHtml.includes(slug) && adminHtml.includes('Google review ✓'), 'admin lists shop with review link');
+    ok(
+      adminHtml.includes('Orders today') && adminHtml.includes('QR scans') && adminHtml.includes('Delete shop') &&
+      adminHtml.includes(`/admin/qr/${slug}`) && adminHtml.includes('Copy link') && adminHtml.includes('Change password'),
+      'admin dashboard shows stats, QR preview/download, copy link, delete and password panel'
+    );
+    ok(
+      adminHtml.includes('Pilot shop — protected') && !adminHtml.includes('/admin/shops/holy-smash/delete') && !adminHtml.includes('Base URL:'),
+      'pilot shop is protected from deletion and developer banner is gone'
+    );
+
+    const adminAr = new Client();
+    for (const [key, value] of admin.cookies) adminAr.cookies.set(key, value);
+    const switchArAdmin = await adminAr.request(`/lang/ar?next=${encodeURIComponent('/admin')}`);
+    const adminArHtml = await (await adminAr.request('/admin')).text();
+    ok(
+      switchArAdmin.status === 302 && adminArHtml.includes('<html lang="ar" dir="rtl">') &&
+      adminArHtml.includes('المحلات') && adminArHtml.includes('طلبات اليوم') && adminArHtml.includes('حذف المحل') &&
+      adminArHtml.includes('كلمة مرور الإدارة'),
+      'Arabic admin dashboard renders RTL labels'
+    );
 
     const qr = await admin.request(`/admin/qr/${slug}`);
     const qrBody = await qr.text();
     ok(qr.status === 200 && (qr.headers.get('content-type') || '').includes('image/svg+xml') && qrBody.startsWith('<svg'), 'QR route returns SVG');
+    const qrDownload = await admin.request(`/admin/qr/${slug}?download=1`);
+    ok(
+      qrDownload.status === 200 && (qrDownload.headers.get('content-disposition') || '').includes(`attachment; filename="dorakqr-${slug}.svg"`),
+      'QR download link returns an SVG attachment'
+    );
+
+    const delProtected = await admin.request('/admin/shops/holy-smash/delete', { method: 'POST' });
+    ok(
+      delProtected.status === 302 && delProtected.headers.get('location') === '/admin?err=protected' && (await fetch(`${BASE}/s/holy-smash`)).status === 200,
+      'protected pilot shop cannot be deleted'
+    );
+
+    const pwWrong = await admin.request('/admin/settings/password', {
+      method: 'POST',
+      form: { current_password: 'not-the-password', new_password: 'longenough1', confirm_password: 'longenough1' }
+    });
+    ok(pwWrong.status === 302 && pwWrong.headers.get('location') === '/admin?err=password_current', 'password change rejects wrong current password');
+    const pwShort = await admin.request('/admin/settings/password', {
+      method: 'POST',
+      form: { current_password: ADMIN_PASSWORD, new_password: 'short', confirm_password: 'short' }
+    });
+    ok(pwShort.status === 302 && pwShort.headers.get('location') === '/admin?err=password_short', 'password change enforces minimum length');
+    const pwMismatch = await admin.request('/admin/settings/password', {
+      method: 'POST',
+      form: { current_password: ADMIN_PASSWORD, new_password: 'longenough1', confirm_password: 'longenough2' }
+    });
+    ok(pwMismatch.status === 302 && pwMismatch.headers.get('location') === '/admin?err=password_match', 'password change requires matching confirmation');
+
+    if (process.env.SMOKE_TEST_PASSWORD === '1') {
+      const tempPassword = `Smoke-${stamp}-Pass!`;
+      const pwOk = await admin.request('/admin/settings/password', {
+        method: 'POST',
+        form: { current_password: ADMIN_PASSWORD, new_password: tempPassword, confirm_password: tempPassword }
+      });
+      ok(pwOk.status === 302 && pwOk.headers.get('location') === '/admin?ok=password_changed', 'password change succeeds (opt-in test)');
+      const oldLogin = await new Client().request('/admin/login', { method: 'POST', form: { password: ADMIN_PASSWORD } });
+      ok(oldLogin.status === 401, 'old admin password rejected after change (opt-in test)');
+      const newAdmin = new Client();
+      const newLogin = await newAdmin.request('/admin/login', { method: 'POST', form: { password: tempPassword } });
+      ok(newLogin.status === 302, 'new admin password logs in (opt-in test)');
+      const restore = await newAdmin.request('/admin/settings/password', {
+        method: 'POST',
+        form: { current_password: tempPassword, new_password: ADMIN_PASSWORD, confirm_password: ADMIN_PASSWORD }
+      });
+      ok(restore.status === 302 && restore.headers.get('location') === '/admin?ok=password_changed', 'password restored after opt-in test');
+    }
 
     const stand = await admin.request(`/stand/${slug}`);
     const standHtml = await stand.text();
@@ -268,6 +360,15 @@ async function follow(client, response, max = 4) {
     const boardEnApi = await customer.json(`/api/staff/${slug}/board`, { headers: { cookie: [...staffEn.cookies].map(([k, v]) => `${k}=${v}`).join('; ') } });
     ok(boardEnApi.data.counts.preparing === 1 && boardEnApi.data.sections.preparing.includes('Mark ready') && boardEnApi.data.sections.preparing.includes('Cancel'), 'English board API renders localized order cards');
     ok(boardEnApi.data.sections.stats.includes('Orders today') && boardEnApi.data.sections.stats.includes('QR scans') && boardEnApi.data.sections.preparing.includes('ETA 9 min'), 'English board API renders localized stats and ETA');
+
+    /* ---------- Request-budget behaviour (no unnecessary version bumps) ---------- */
+    const staffCookie = [...staff.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    const pageReload = await fetch(`${BASE}/o/${token5}`);
+    const sinceAfterOpen = await customer.json(`/api/staff/${slug}/board?since=${boardApi.data.version}`, { headers: { cookie: staffCookie } });
+    ok(pageReload.status === 200 && sinceAfterOpen.data.unchanged === true, 'opening the customer page does not bump board version');
+    const repeatLookup = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
+    const sinceAfterLookup = await customer.json(`/api/staff/${slug}/board?since=${boardApi.data.version}`, { headers: { cookie: staffCookie } });
+    ok(repeatLookup.status === 303 && sinceAfterLookup.data.unchanged === true, 'repeat lookup counts a scan without bumping board version');
 
     /* ---------- Push endpoints ---------- */
     const pushKey = await customer.json('/api/push/key');

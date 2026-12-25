@@ -422,16 +422,14 @@ async function addEvent(env, shopId, orderId, type, meta = {}) {
   ];
   const date = businessDate();
   if (type === 'lookup_ok') {
+    // Count the scan without bumping board_version: new orders already bump it on insert, and
+    // repeat lookups of an existing order don't change the staff board (avoids extra refetches).
     stmts.push(env.DB.prepare(
-      `INSERT INTO daily_stats (shop_id, business_date, scans, page_opens, board_version) VALUES (?, ?, 1, 0, 1)
-       ON CONFLICT(shop_id, business_date) DO UPDATE SET scans = scans + 1, board_version = board_version + 1`
-    ).bind(String(shopId), date));
-  } else if (type === 'page_open') {
-    stmts.push(env.DB.prepare(
-      `INSERT INTO daily_stats (shop_id, business_date, scans, page_opens, board_version) VALUES (?, ?, 0, 1, 1)
-       ON CONFLICT(shop_id, business_date) DO UPDATE SET page_opens = page_opens + 1, board_version = board_version + 1`
+      `INSERT INTO daily_stats (shop_id, business_date, scans, page_opens, board_version) VALUES (?, ?, 1, 0, 0)
+       ON CONFLICT(shop_id, business_date) DO UPDATE SET scans = scans + 1`
     ).bind(String(shopId), date));
   }
+  // page_open and other events are stored for diagnostics only — no daily_stats write or version bump.
   await env.DB.batch(stmts);
 }
 
@@ -559,6 +557,24 @@ async function setSetting(env, key, value) {
   );
 }
 
+/* ---------- Admin password (D1 hash, falls back to ADMIN_PASSWORD env secret) ---------- */
+
+async function verifyAdminPassword(env, password) {
+  const stored = await getSetting(env, 'admin_password');
+  if (stored && String(stored).startsWith('pbkdf2$')) {
+    return verifyPin(password, stored);
+  }
+  const fallback = String(env.ADMIN_PASSWORD || '');
+  if (!fallback) return false;
+  return timingSafeEqualStr(String(password == null ? '' : password), fallback);
+}
+
+async function setAdminPassword(env, password) {
+  const hash = await hashPin(password);
+  await setSetting(env, 'admin_password', hash);
+  return true;
+}
+
 /* ---------- Seed ---------- */
 
 const HOLY_SMASH_MAPS_URL = 'https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/data=!3m1!4b1!4m6!3m5!1s0x151ca1e85b23bd41:0x6dbff9829ad3edf9!8m2!3d31.9738477!4d35.8410213!16s%2Fg%2F11z9b0px7h?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D';
@@ -649,6 +665,8 @@ export {
   deletePushSubscriptionsForOrder,
   getSetting,
   setSetting,
+  verifyAdminPassword,
+  setAdminPassword,
   ensurePilotShop,
   seedDemo
 };

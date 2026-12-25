@@ -13,30 +13,6 @@ const COOKIE_SHOP = 'bw_shop';
 const COOKIE_ADMIN = 'bw_admin';
 const COOKIE_LANG = 'bw_lang';
 
-const OK = {
-  advanced: 'تم تحديث الطلب.',
-  undone: 'تم التراجع خطوة.',
-  cancelled: 'تم إلغاء الطلب.',
-  collected: 'تم تسليم الطلب — بتطلع للزبون شاشة التقييم.',
-  shop_created: 'تم إنشاء المحل.',
-  shop_updated: 'تم تحديث المحل.',
-  shop_deleted: 'تم حذف المحل.'
-};
-
-const ERR = {
-  pin: 'الرمز غلط. جرّب مرة ثانية.',
-  rate: 'محاولات كثيرة. جرّب بعد شوي.',
-  undo_late: 'ما فيك تراجع بعد 30 ثانية.',
-  undo_none: 'ما في خطوة سابقة.',
-  not_found: 'الطلب مش موجود.',
-  lookup: 'ما لقينا طلب بهذا الرقم اليوم. تأكد من الرقم أو اسأل الموظف.',
-  cancelled: 'هذا الطلب ملغي — احكي مع الموظف.',
-  slug: 'الرابط مستخدم أو غير صالح.',
-  shop: 'بيانات المحل ناقصة أو رابط جوجل غير صالح.',
-  admin: 'كلمة المرور غلط.',
-  server: 'صار خطأ. جرّب مرة ثانية.'
-};
-
 /* ---------- Init (once per isolate) ---------- */
 
 let initPromise = null;
@@ -248,7 +224,11 @@ const CANONICAL_HOST = 'dorakqr.com';
 
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url);
-  const insecure = url.protocol === 'http:';
+  // wrangler dev rewrites local requests to the dorakqr.com route; PUBLIC_BASE_URL=http://localhost:8787
+  // marks local dev so HTTP isn't force-upgraded there (production uses https://dorakqr.com).
+  const devBase = /^http:\/\//i.test(String(c.env.PUBLIC_BASE_URL || ''));
+  const localHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1' || url.hostname === '[::1]';
+  const insecure = url.protocol === 'http:' && !localHost && !devBase;
   const isWww = url.hostname === `www.${CANONICAL_HOST}`;
   if (insecure || isWww) {
     url.protocol = 'https:';
@@ -395,7 +375,7 @@ app.get('/api/orders/:token', async (c) => {
   const order = await db.getOrderByToken(c.env, c.req.param('token'));
   if (!order) return c.json({ error: 'not_found' }, 404);
   const shop = await db.getShopById(c.env, order.shop_id);
-  await db.touchLastSeen(c.env, order);
+  // Presence writes were removed: last_seen_at is unused, and skipping them saves D1 writes per poll.
   c.header('Cache-Control', 'no-store');
   return c.json({
     status: order.status,
@@ -620,21 +600,41 @@ app.post('/staff/:slug/orders/:id/cancel', requireShop, async (c) => {
 
 /* ---------- Admin ---------- */
 
+function adminLang(c, body = null) {
+  const lang = getLang(c, body);
+  const q = c.req.query('lang');
+  if (q === 'en' || q === 'ar' || (body && (body.lang === 'en' || body.lang === 'ar'))) {
+    setLangCookie(c, lang);
+  }
+  return lang;
+}
+
+const adminMsg = (lang, code) => (code ? views.adminText(lang, code) : null);
+
 app.get('/admin', async (c) => {
-  if (!(await getAdminSession(c))) return c.html(views.adminLoginPage());
+  const lang = adminLang(c);
+  if (!(await getAdminSession(c))) return c.html(views.adminLoginPage({ lang }));
+  const date = db.businessDate();
   const shops = await db.listShops(c.env);
-  const message = OK[c.req.query('ok')] || null;
-  const error = ERR[c.req.query('err')] || null;
-  return c.html(views.adminPage(shops, baseUrl(c), { message, error }));
+  // Stats load once per admin page view (no polling) to stay inside the free D1 quota.
+  const shopsWithStats = await Promise.all(shops.map(async (shop) => ({
+    ...shop,
+    stats: await db.statsForShop(c.env, shop.id, date)
+  })));
+  const message = adminMsg(lang, String(c.req.query('ok') || ''));
+  const error = adminMsg(lang, String(c.req.query('err') || ''));
+  return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, lang }));
 });
 
 app.post('/admin/login', async (c) => {
   const body = await readBody(c);
-  if (!rateLimit(`admin:${clientKey(c)}`, 5, 15 * 60 * 1000)) {
-    return c.html(views.adminLoginPage({ error: ERR.rate }), 429);
+  const lang = adminLang(c, body);
+  if (!rateLimit(`admin:${clientKey(c)}`, 10, 15 * 60 * 1000)) {
+    return c.html(views.adminLoginPage({ error: views.adminText(lang, 'rate'), lang }), 429);
   }
-  if (String(body.password || '') !== String(c.env.ADMIN_PASSWORD || '')) {
-    return c.html(views.adminLoginPage({ error: ERR.admin }), 401);
+  const okPassword = await db.verifyAdminPassword(c.env, body.password || '');
+  if (!okPassword) {
+    return c.html(views.adminLoginPage({ error: views.adminText(lang, 'admin'), lang }), 401);
   }
   await setAdminSession(c);
   return c.redirect('/admin', 302);
@@ -648,6 +648,7 @@ app.post('/admin/logout', (c) => {
 app.post('/admin/shops', async (c) => {
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const body = await readBody(c);
+  adminLang(c, body);
   const slug = String(body.slug || '').trim().toLowerCase();
   const form = readShopForm(body);
 
@@ -678,13 +679,37 @@ app.post('/admin/shops', async (c) => {
   return c.redirect('/admin?ok=shop_created', 302);
 });
 
+app.post('/admin/settings/password', async (c) => {
+  const body = await readBody(c);
+  const lang = adminLang(c, body);
+  if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
+  if (!rateLimit(`admin_pw:${clientKey(c)}`, 10, 15 * 60 * 1000)) {
+    return c.redirect('/admin?err=rate', 302);
+  }
+  const current = String(body.current_password || '');
+  const next = String(body.new_password || '');
+  const confirm = String(body.confirm_password || '');
+  if (!(await db.verifyAdminPassword(c.env, current))) {
+    return c.redirect('/admin?err=password_current', 302);
+  }
+  if (next.length < 8 || next.length > 200) {
+    return c.redirect('/admin?err=password_short', 302);
+  }
+  if (next !== confirm) {
+    return c.redirect('/admin?err=password_match', 302);
+  }
+  await db.setAdminPassword(c.env, next);
+  return c.redirect('/admin?ok=password_changed', 302);
+});
+
 app.get('/admin/shops/:id/edit', async (c) => {
+  const lang = adminLang(c);
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const shop = await db.getShopById(c.env, c.req.param('id'));
   if (!shop) return c.html(views.notFoundPage(), 404);
-  const message = OK[c.req.query('ok')] || null;
-  const error = ERR[c.req.query('err')] || null;
-  return c.html(views.adminEditShopPage(shop, { message, error }));
+  const message = adminMsg(lang, String(c.req.query('ok') || ''));
+  const error = adminMsg(lang, String(c.req.query('err') || ''));
+  return c.html(views.adminEditShopPage(shop, { message, error, lang }));
 });
 
 app.post('/admin/shops/:id', async (c) => {
@@ -692,6 +717,7 @@ app.post('/admin/shops/:id', async (c) => {
   const existing = await db.getShopById(c.env, c.req.param('id'));
   if (!existing) return c.html(views.notFoundPage(), 404);
   const body = await readBody(c);
+  adminLang(c, body);
   const form = readShopForm(body);
   const editUrl = `/admin/shops/${encodeURIComponent(existing.id)}/edit`;
 
@@ -720,10 +746,18 @@ app.post('/admin/shops/:id', async (c) => {
 });
 
 app.post('/admin/shops/:id/delete', async (c) => {
+  const body = await readBody(c);
+  adminLang(c, body);
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const existing = await db.getShopById(c.env, c.req.param('id'));
-  if (!existing || existing.slug === 'holy-smash') return c.redirect('/admin?err=server', 302);
-  await db.deleteShopCascade(c.env, existing.id);
+  if (!existing) return c.redirect('/admin?err=not_found', 302);
+  if (existing.slug === 'holy-smash') return c.redirect('/admin?err=protected', 302);
+  try {
+    await db.deleteShopCascade(c.env, existing.id);
+  } catch (error) {
+    console.error(error);
+    return c.redirect('/admin?err=server', 302);
+  }
   return c.redirect('/admin?ok=shop_deleted', 302);
 });
 
@@ -731,7 +765,14 @@ app.get('/admin/qr/:slug', async (c) => {
   if (!(await getAdminSession(c))) return c.redirect('/admin', 302);
   const shop = await db.getShopBySlug(c.env, c.req.param('slug'));
   if (!shop) return c.text('Not found', 404);
-  return c.body(qrSvgFor(c, shop), 200, { 'Content-Type': 'image/svg+xml' });
+  const headers = {
+    'Content-Type': 'image/svg+xml',
+    'Cache-Control': 'private, max-age=60'
+  };
+  if (c.req.query('download') === '1') {
+    headers['Content-Disposition'] = `attachment; filename="dorakqr-${shop.slug}.svg"`;
+  }
+  return c.body(qrSvgFor(c, shop), 200, headers);
 });
 
 /* ---------- Stand / home / health ---------- */

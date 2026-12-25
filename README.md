@@ -18,7 +18,7 @@ No order summary, no seller order creation, no POS replacement.
 
 - Customer (Holy Smash): https://dorakqr.com/s/holy-smash
 - Staff chooser: https://dorakqr.com/staff → pick **هولي سماش برجر** (PIN `1234`)
-- Admin: https://dorakqr.com/admin (password in `ADMIN_PASSWORD` Worker secret)
+- Admin: https://dorakqr.com/admin (Arabic/English; initial password from the `ADMIN_PASSWORD` Worker secret, changeable from the admin page — stored as a PBKDF2 hash in D1 `settings.admin_password`)
 - Health: https://dorakqr.com/health
 - Static assets (`/styles.css`, `/app.js`, `/sw.js`, icons, brand images) are served from `app/public` by Cloudflare Workers Static Assets from the CDN edge — they do not invoke the Worker and do not count toward the Worker request quota.
 - Dynamic HTML, API, manifests, QR SVGs and redirects run in the Worker (`worker/src/index.js`, Hono) with `worker/src/db.js` (D1 data layer) and `worker/src/push.js` (`@block65/webcrypto-web-push`, RFC 8291 `aes128gcm` + VAPID over Web Crypto, works in the Workers runtime).
@@ -41,7 +41,7 @@ npx wrangler d1 execute balawait-db --local --file=schema.sql   # first time / a
 npx wrangler dev --port 8787
 ```
 
-Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (91 checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
+Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (102 checks; set `SMOKE_TEST_PASSWORD=1` locally to add 4 opt-in admin password change/restore checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
 
 ### Legacy Node/Express + Firestore app
 
@@ -64,9 +64,9 @@ Open `http://localhost:3000`. For the Firestore emulator instead of production d
 | `/staff/holy-smash` | Holy Smash iPad board — PIN `1234` (change it) |
 | `/stand/holy-smash` | Printable A6 QR stand |
 | `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) — legacy Firestore seed/demo only; production D1 seeds only Holy Smash |
-| `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; password from `ADMIN_PASSWORD` secret |
+| `/admin` | Admin dashboard (Arabic + English): per-shop today stats, QR preview/download, customer/staff/stand links, copy link, create/edit/delete shop (Holy Smash protected), change admin password |
 | `/o/{token}` | Customer ETA / ready / rating page |
-| `/api/staff/{slug}/board` | Live board fragments (4 s polling while visible, `?since=version` returns lightweight `unchanged` unless orders changed, immediate on focus, staff session) |
+| `/api/staff/{slug}/board` | Live board fragments (adaptive 4 → 7 → 10 s polling while visible, `?since=version` returns lightweight `unchanged` unless orders changed, zero requests while hidden, immediate on focus, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
@@ -83,7 +83,7 @@ The Worker seeds the pilot shop automatically on first request (`ensurePilotShop
 ### Customer
 
 1. Scans the static QR → enters the order number (digits, 1–9999). The lookup POST always answers with a 303 redirect (Post/Redirect/Get): active orders go to `/o/{token}?step=notify`, errors go back to `/s/{slug}?err=...`, so refreshing any customer screen never resubmits a form or lands on an error page.
-2. DorakQR opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~4 s (or immediately when the board regains focus/refreshes).
+2. DorakQR opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~4–10 s (4 s right after any change, backing off to 10 s while idle; immediate when the board regains focus/refreshes).
 3. **Alert-permission screen:** «اسمح لنا ننبّهك» with one big button «اسمح بالصوت والاهتزاز» / “Allow sound & vibration” (a real `<button>`, disabled until JS is attached, so an early tap can never skip it). Tapping it unlocks audio inside the tap, **plays a short test ring and vibrates immediately**, then — when supported — asks for browser notification permission and subscribes to Web Push (the server sends a welcome push). There is no skip button. Sound + vibration work whether or not notification permission/push succeeds; tips explain any browser limits. Refreshing `/o/{token}?step=notify` while the order is still preparing reloads this screen; once the order is ready (or the customer already confirmed and the URL is `/o/{token}`), a refresh lands on the ready/status screen.
 4. **ETA screen:** order number, «قيد التحضير», live countdown «~8 دقائق», ready-by time, alert status. When the expected ready time passes and the order is still preparing, the ETA switches to **«أكثر من الوقت المتوقع» / “Taking longer than expected”** with «كان المتوقع يجهز حوالي HH:MM» / “Expected around HH:MM” instead of counting down to “under 1 minute”. If the customer reloads the page while waiting, a one-tap «فعّل صوت التنبيه» / “Turn on alert sound” button unlocks audio again.
 5. **Ready:** staff tap «جاهز» → the page switches to the red «طلبك #N جاهز» screen (with a «رقم الطلب» / “Order number” label above the big order number), rings a loud layered 8-pulse chime and vibrates every 2.4 s for up to 25 s (with «إيقاف الصوت» / “Stop sound” and «رنّ التنبيه» / “Ring alert” controls). Collecting, cancelling or undoing the order stops the alert. On supported platforms Web Push is also sent with the order number in the title and body, in the customer's language with the shop's icon.
@@ -95,7 +95,7 @@ The Worker seeds the pilot shop automatically on first request (`ensurePilotShop
 - **Arabic / English toggle** on all staff screens: chooser (`/staff`), PIN login and board. It uses the same `bw_lang` cookie as the customer UI (`/lang/en?next=...`); the staff board and `/api/staff/{slug}/board` fragments render in the selected language (LTR + English labels, buttons, stats, messages, and JS strings for Online/Offline and sound toggle).
 - Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by DorakQR` footer). `/staff` chooser and `/admin` stay in DorakQR branding.
 - **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger DorakQR brand and shop logos on the chooser. The restaurant name and live Online/Offline pill sit directly beside the logo in the staff board header; the remaining controls (sound, customer view, QR poster, language, logout) sit on the opposite side (or the row below on phones).
-- Orders appear automatically when customers enter their numbers (board polls every 4 s while visible; hidden tabs pause and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
+- Orders appear automatically when customers enter their numbers (board polls adaptively 4 → 7 → 10 s while visible and resets to 4 s after any change; hidden tabs make no requests and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
 - Stats: today's tracked orders, preparing, ready now, median prep, on-time %, QR scans.
@@ -112,12 +112,12 @@ Shop `holy-smash` uses the **`holysmash` customer theme** (set in `/admin` → E
 
 ### Customer languages (Arabic / English)
 
-Customer screens — lookup, notification confirmation, ETA, ready, rating — have a pill toggle above the card (`English` on Arabic pages, `العربية` on English pages). Arabic (RTL) is the default; choosing English sets a `bw_lang` cookie, switches to `dir="ltr"`, uses `name_en` for the shop, and translates the customer copy, ETA formatting and dynamic JS messages (chime/ready states, rating thanks, page titles). Switching language on the notification step keeps the order context (`/o/{token}?step=notify`), and on the status page keeps `/o/{token}`. The `/staff` chooser, staff login and staff board have the same English/Arabic toggle; `/admin` remains English-only.
+Customer screens — lookup, notification confirmation, ETA, ready, rating — have a pill toggle above the card (`English` on Arabic pages, `العربية` on English pages). Arabic (RTL) is the default; choosing English sets a `bw_lang` cookie, switches to `dir="ltr"`, uses `name_en` for the shop, and translates the customer copy, ETA formatting and dynamic JS messages (chime/ready states, rating thanks, page titles). Switching language on the notification step keeps the order context (`/o/{token}?step=notify`), and on the status page keeps `/o/{token}`. The `/staff` chooser, staff login, staff board and `/admin` (login, dashboard, edit shop) all have the same English/Arabic toggle; customer & staff default to Arabic, admin uses the same `bw_lang` cookie.
 
 ### Alerts — sound, vibration, and Web Push
 
 - **Sound + vibration (primary in-page alert):** browsers have no separate “sound permission” dialog; they only require a user tap to unlock audio. The confirmation screen is that explicit permission ask. Pressing it synchronously creates/resumes the `AudioContext` inside the tap, plays a loud two-note test chime and vibrates (`navigator.vibrate([140, 80, 140])`), **immediately reveals the ETA screen and starts polling**, and only then attempts browser notification permission + Web Push **in the background** (status text upgrades to “Alerts are on” when push succeeds; a slow/stalled push service or ignored notification prompt can never block sound alerts). Push sends have a 6 s timeout server-side so staff actions and subscribe calls cannot hang. When the order becomes ready the page rings a **loud layered 8-pulse chime** (triangle + lower square body + bright octave at 988 / 1319 Hz, routed through a `DynamicsCompressor` with a 2.8× master boost) and vibrates (`[320, 140, 320, 140, 620]`) every 2.4 s for 25 s, with «إيقاف الصوت» and «رنّ التنبيه» buttons. `navigator.audioSession.type = 'playback'` is set on iOS Safari so alert tones play like media; Android Chrome supports vibration, **iOS Safari has no vibration API** (sound + full-screen alert still work while the page is open). Actual loudness still depends on the phone's media volume — the app now drives the Web Audio output near its digital limit.
-- **Keep the page open:** the ETA page holds a screen wake lock while visible and polls every 5 s (20 s hidden) so the in-page ring fires promptly; if the customer closes or backgrounds the page, in-page sound stops and only Web Push can reach them. Reloading the ETA page requires one tap on «فعّل صوت التنبيه» because browsers only unlock audio from a gesture.
+- **Keep the page open:** the ETA page holds a screen wake lock while visible and polls on a request budget: **8 s** while waiting (in-page sound), **14 s** once Web Push is active (push is the primary alert), **12 s** when the order is ready (to catch collected/cancelled), **60 s** after 30 minutes, **zero requests while hidden or once collected/cancelled**; returning to the tab polls immediately. So the in-page ring still fires promptly and no background tab can burn the free quota. Reloading the ETA page requires one tap on «فعّل صوت التنبيه» because browsers only unlock audio from a gesture.
 - **Web Push (background notification, when supported):** Android Chrome, desktop browsers, iOS Home Screen web apps (iOS 16.4+), over **HTTPS** or localhost. VAPID keys are generated once and stored in `settings`, or set via `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
 - **End-to-end confirmation on enable:** after saving the subscription, `POST /api/push/subscribe` (with `test: true`) sends a welcome push (`التنبيهات مفعّلة ✓` / `Notifications are on ✓`) through the exact same Web Push path used for ready alerts. If that test fails, the customer stays in sound + vibration mode with a tip instead of a false “push is on”.
 - **Subscription hygiene:** before subscribing, the client checks whether an existing subscription was created with a different VAPID key and refreshes it; if `PushSubscription.toJSON()` is unavailable, `getKey()` buffers are converted to base64url correctly.
@@ -129,6 +129,20 @@ Customer screens — lookup, notification confirmation, ETA, ready, rating — h
 ### ETA
 
 Uses the shop's **default ETA** (`default_eta_min`, editable in `/admin`) copied to each tracking order. Per-order ETA / POS-provided ETA is a later addition.
+
+---
+
+## Free-plan request budget
+
+Designed to stay far below Cloudflare Workers Free **100,000 dynamic requests/day** (and D1 Free 5M row reads / 100k writes per day) even at café volume (250 orders/day, two staff tabs open 14 h):
+
+- **Customer polling (`app/public/app.js`):** 8 s while waiting and visible without push (~60 requests for an 8-min wait), 14 s when Web Push is active (~34, push is the primary alert), 12 s once ready (to catch collected/cancelled), 60 s after 30 minutes, and **zero requests while the tab is hidden, on the rating/collected screen, or after cancellation**. Returning to the tab / focusing / reconnecting polls immediately. A forgotten background tab can no longer drain the quota.
+- **Staff board polling:** adaptive **4 → 7 → 10 s** while visible, resets to 4 s after any change, zero network requests while hidden, immediate refresh on focus/visibility/online. Unchanged polls read only the single `daily_stats` row (`?since=version`) and a 30 s cached shop.
+- **No pointless board version bumps:** opening the customer page (`page_open`), repeat lookups of an existing order, and status polls no longer bump `board_version`; only real order mutations (new tracking order, ready, collected, undo, cancel, rating) do, so open staff tabs don't refetch the day's orders for nothing.
+- **No presence writes:** `last_seen_at` was unused, so status polling no longer writes it (previously up to 2 D1 writes/min per open order).
+- **Admin page:** stats load once per admin page view; there is no auto-refresh or polling.
+- **Static CDN:** `/styles.css`, `/app.js`, `/sw.js`, icons and brand images are served by Workers Static Assets without invoking the Worker.
+- **Expected usage:** roughly **25–35k dynamic Worker requests/day** in a busy day (≈10–15k customer polls + ≈10–16k staff polls + a few thousand page/API loads), well under 100k. D1 row reads stay under ~100k/day and writes ~3–5k/day. The only limit worth watching is the 100k/day Worker request cap; Workers Paid is a flat **$5/month** for 10M requests/month if the café ever runs many tablets all day.
 
 ---
 
@@ -145,7 +159,7 @@ $env:PUBLIC_BASE_URL = "http://localhost:8787"
 node smoke.js
 ```
 
-**91/91 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend) — health/runtime, static CSS/app.js/service worker, pilot shop seed/theme/manifest, DorakQR branding on customer footer + home page (and no public staff PIN), Holy Smash Google Maps place URL migration, admin login/create/edit/delete + invalid Google URL rejection, QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
+**102/102 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend); with `SMOKE_TEST_PASSWORD=1` locally, 4 extra opt-in checks cover a real admin password change → old password rejected → new password login → restore (106/106). Coverage: health/runtime, static CSS/app.js/service worker + request-budget polling constants, pilot shop seed/theme/manifest, DorakQR branding on customer footer + home page (and no public staff PIN), Holy Smash Google Maps place URL migration, admin login in Arabic (default) and English + toggle, admin dashboard stats/QR preview/download/copy link/delete + password panel, create/edit/delete shop + invalid Google URL rejection, protected pilot shop cannot be deleted, password-change validation (wrong current/short/mismatch), QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), no board version bump on customer page opens or repeat lookups, English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
 
 ### Legacy Node + Firestore app
 
@@ -189,11 +203,11 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - No POS validation: any number 1–9999 creates a tracker card; staff can cancel wrong/prank cards.
 - No per-order ETA, no repeat-ring button, no auto-expiry, no low-rating gating (all ratings redirect to Google).
 - No seller order creation, no order items, no WhatsApp/phone capture.
-- Customer and staff UIs are Arabic-first with an English toggle; `/admin` remains English-only.
+- Customer, staff and admin UIs are Arabic-first with an English toggle.
 - In-page sound + vibration require the order page to stay open (screen wake lock is held while visible). If the page is closed/backgrounded, only Web Push can deliver the ready alert (Android Chrome, desktop, iPhone Home Screen web app).
 - iPhone Safari tabs cannot receive background Web Push and iOS Safari has no vibration API — sound + full-screen alert work while the page is open. Background notifications on iPhone require adding the page to the Home Screen (iOS 16.4+), but the customer UI no longer shows an install tip. In-app browsers (WhatsApp/Instagram) and non-HTTPS links show a short tip; sound still works while the page is open.
 - One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits (per Worker isolate, not global).
-- **Cloudflare free-tier limits:** Workers Free allows **100,000 dynamic requests/day** (static assets served from CDN do not count); D1 Free allows **5M row reads/day, 100k row writes/day, 5 GB storage**. Even at 150–250 orders/day the polling design (customer 5 s, staff 4 s with versioned `since` polls that read one counter row when unchanged, 30 s shop cache) fits comfortably. Above that, Workers Paid is a flat **$5/month** (10M requests/month, D1 included) — no per-read billing surprise. In-memory rate limits and the per-isolate shop cache reset on cold starts; D1 is the source of truth.
+- **Cloudflare free-tier limits:** Workers Free allows **100,000 dynamic requests/day** (static assets served from CDN do not count); D1 Free allows **5M row reads/day, 100k row writes/day, 5 GB storage**. See *Free-plan request budget* below — the optimized design uses roughly **25–35k dynamic requests/day** at 250 orders/day with two staff tabs, well under the cap. Above that, Workers Paid is a flat **$5/month** (10M requests/month, D1 included) — no per-read billing surprise. In-memory rate limits and the per-isolate shop cache reset on cold starts; D1 is the source of truth.
 - **Legacy Firestore:** still on the free Spark tier; when its 50k reads/day quota is exhausted, legacy Netlify functions return `500` until midnight Pacific. Production no longer depends on it.
 
 ## Legacy Firestore read/write optimizations (kept under Spark limits; production uses D1)
