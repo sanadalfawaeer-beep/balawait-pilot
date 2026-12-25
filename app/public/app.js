@@ -438,7 +438,7 @@
           controller = go({
             audioCtx: ctx,
             soundEnabled: audioOn,
-            notifyMode: audioOn ? 'inpage' : 'none',
+            mode: audioOn ? 'inpage' : 'none',
             notifyReason: env.reason || null
           });
         } catch (error) {
