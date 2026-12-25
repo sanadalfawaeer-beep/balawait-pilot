@@ -1276,3 +1276,37 @@ html[lang="en"] .theme-holysmash .done-list summary span { font-family: 'Archivo
   .shop-choice-mark { width: 54px; height: 54px; border-radius: 15px; }
   .app-top .lang-toggle--header { min-height: 32px; padding: 0 10px; font-size: 11px; }
 }
+
+/* ---------- Staff header: restaurant name + connection beside the logo ---------- */
+
+.app-top-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.app-top-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.app-top-meta .shop-label {
+  margin-top: 0;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+.app-top-meta .conn { align-self: flex-start; }
+
+@media (max-width: 759px) {
+  .app-top--staff .app-top-identity { flex: 1 1 100%; gap: 10px; }
+  .app-top--staff .app-top-meta .shop-label { font-size: 15px; max-width: 170px; }
+  .app-top--staff .app-top-right { flex: 1 1 100%; justify-content: flex-start; }
+}

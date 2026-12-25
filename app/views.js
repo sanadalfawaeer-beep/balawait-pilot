@@ -815,10 +815,14 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null, lan
     body: `
   <header class="app-top app-top--staff">
     <div class="app-top-inner">
-      ${customerBrand(shop)}
+      <div class="app-top-identity">
+        ${customerBrand(shop)}
+        <div class="app-top-meta">
+          <span class="shop-label">${esc(name)}</span>
+          <span class="conn conn--ok" id="connStatus" aria-live="polite">${esc(st(l, 'connected'))}</span>
+        </div>
+      </div>
       <div class="app-top-right">
-        <span class="shop-label">${esc(name)}</span>
-        <span class="conn conn--ok" id="connStatus" aria-live="polite">${esc(st(l, 'connected'))}</span>
         <button type="button" class="link-btn" id="staffSoundBtn">${esc(st(l, 'sound_off'))}</button>
         <a href="/s/${esc(shop.slug)}" target="_blank" rel="noopener">${esc(st(l, 'customer_view'))}</a>
         <a href="/stand/${esc(shop.slug)}" target="_blank" rel="noopener">${esc(st(l, 'qr_poster'))}</a>

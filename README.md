@@ -70,7 +70,7 @@ Open `http://localhost:3000`.
 - `/staff` shows a **shop chooser** listing every restaurant/café in the database; picking one goes to `/staff/{slug}`.
 - **Arabic / English toggle** on all staff screens: chooser (`/staff`), PIN login and board. It uses the same `bw_lang` cookie as the customer UI (`/lang/en?next=...`); the staff board and `/api/staff/{slug}/board` fragments render in the selected language (LTR + English labels, buttons, stats, messages, and JS strings for Online/Offline and sound toggle).
 - Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by BalaWait` footer). `/staff` chooser and `/admin` stay in BalaWait branding.
-- **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger BalaWait brand and shop logos on the chooser.
+- **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger BalaWait brand and shop logos on the chooser. The restaurant name and live Online/Offline pill sit directly beside the logo in the staff board header; the remaining controls (sound, customer view, QR poster, language, logout) sit on the opposite side (or the row below on phones).
 - Orders appear automatically when customers enter their numbers (board polls every 4 s while visible; hidden tabs pause and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
