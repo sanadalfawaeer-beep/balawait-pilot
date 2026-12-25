@@ -1,6 +1,6 @@
 'use strict';
 
-/* BalaWait service worker: shows the ready push notification and focuses/opens the order page. */
+/* DorakQR service worker: shows the ready push notification and focuses/opens the order page. */
 
 self.addEventListener('install', () => {
   self.skipWaiting();

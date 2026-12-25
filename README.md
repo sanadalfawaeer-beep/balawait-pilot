@@ -1,6 +1,8 @@
-# BalaWait
+# DorakQR
 
-The customer notification layer for counter pickup. The café's **original POS confirms the order**; BalaWait is separate and handles only:
+> **Branding note:** user-facing UI, manifests, push titles and icons now display **DorakQR** (Arabic: **دورك**). Internal identifiers kept for continuity — git repo, D1 database `balawait-db`, theme key `balawait`, legacy docs — may still say BalaWait.
+
+The customer notification layer for counter pickup. The café's **original POS confirms the order**; DorakQR is separate and handles only:
 
 **scan QR → enter order number → confirm notifications → see ETA → get notified when ready → rate → Google Maps listing.**
 
@@ -39,7 +41,7 @@ npx wrangler d1 execute balawait-db --local --file=schema.sql   # first time / a
 npx wrangler dev --port 8787
 ```
 
-Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (89 checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
+Local secrets/vars live in `worker/.dev.vars` (gitignored): `SESSION_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_BASE_URL=http://localhost:8787`. Open `http://localhost:8787`. Local D1 state lives under `worker/.wrangler/` and is keyed by the `database_id` in `wrangler.toml` (re-run the local schema command if you change it). `npm run smoke` in `worker/` runs the live black-box suite (91 checks); set `BASE_URL` and `PUBLIC_BASE_URL` to the target origin.
 
 ### Legacy Node/Express + Firestore app
 
@@ -81,7 +83,7 @@ The Worker seeds the pilot shop automatically on first request (`ensurePilotShop
 ### Customer
 
 1. Scans the static QR → enters the order number (digits, 1–9999). The lookup POST always answers with a 303 redirect (Post/Redirect/Get): active orders go to `/o/{token}?step=notify`, errors go back to `/s/{slug}?err=...`, so refreshing any customer screen never resubmits a form or lands on an error page.
-2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~4 s (or immediately when the board regains focus/refreshes).
+2. DorakQR opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~4 s (or immediately when the board regains focus/refreshes).
 3. **Alert-permission screen:** «اسمح لنا ننبّهك» with one big button «اسمح بالصوت والاهتزاز» / “Allow sound & vibration” (a real `<button>`, disabled until JS is attached, so an early tap can never skip it). Tapping it unlocks audio inside the tap, **plays a short test ring and vibrates immediately**, then — when supported — asks for browser notification permission and subscribes to Web Push (the server sends a welcome push). There is no skip button. Sound + vibration work whether or not notification permission/push succeeds; tips explain any browser limits. Refreshing `/o/{token}?step=notify` while the order is still preparing reloads this screen; once the order is ready (or the customer already confirmed and the URL is `/o/{token}`), a refresh lands on the ready/status screen.
 4. **ETA screen:** order number, «قيد التحضير», live countdown «~8 دقائق», ready-by time, alert status. When the expected ready time passes and the order is still preparing, the ETA switches to **«أكثر من الوقت المتوقع» / “Taking longer than expected”** with «كان المتوقع يجهز حوالي HH:MM» / “Expected around HH:MM” instead of counting down to “under 1 minute”. If the customer reloads the page while waiting, a one-tap «فعّل صوت التنبيه» / “Turn on alert sound” button unlocks audio again.
 5. **Ready:** staff tap «جاهز» → the page switches to the red «طلبك #N جاهز» screen (with a «رقم الطلب» / “Order number” label above the big order number), rings a loud layered 8-pulse chime and vibrates every 2.4 s for up to 25 s (with «إيقاف الصوت» / “Stop sound” and «رنّ التنبيه» / “Ring alert” controls). Collecting, cancelling or undoing the order stops the alert. On supported platforms Web Push is also sent with the order number in the title and body, in the customer's language with the shop's icon.
@@ -91,8 +93,8 @@ The Worker seeds the pilot shop automatically on first request (`ensurePilotShop
 
 - `/staff` shows a **shop chooser** listing every restaurant/café in the database; picking one goes to `/staff/{slug}`.
 - **Arabic / English toggle** on all staff screens: chooser (`/staff`), PIN login and board. It uses the same `bw_lang` cookie as the customer UI (`/lang/en?next=...`); the staff board and `/api/staff/{slug}/board` fragments render in the selected language (LTR + English labels, buttons, stats, messages, and JS strings for Online/Offline and sound toggle).
-- Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by BalaWait` footer). `/staff` chooser and `/admin` stay in BalaWait branding.
-- **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger BalaWait brand and shop logos on the chooser. The restaurant name and live Online/Offline pill sit directly beside the logo in the staff board header; the remaining controls (sound, customer view, QR poster, language, logout) sit on the opposite side (or the row below on phones).
+- Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by DorakQR` footer). `/staff` chooser and `/admin` stay in DorakQR branding.
+- **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger DorakQR brand and shop logos on the chooser. The restaurant name and live Online/Offline pill sit directly beside the logo in the staff board header; the remaining controls (sound, customer view, QR poster, language, logout) sit on the opposite side (or the row below on phones).
 - Orders appear automatically when customers enter their numbers (board polls every 4 s while visible; hidden tabs pause and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
@@ -103,10 +105,10 @@ The Worker seeds the pilot shop automatically on first request (`ensurePilotShop
 
 Shop `holy-smash` uses the **`holysmash` customer theme** (set in `/admin` → Edit shop → Customer theme):
 
-- Official Holy Smash logo (red on light cards, white on the deep-red ready/rating cards), wavy red/white divider, red `#9D2235` / dark red `#7E1B2A` / cream `#FBF6EE` / ink `#2A1416`, heavy Cairo Arabic headings, Anton numbers, small “Powered by BalaWait” footer.
+- Official Holy Smash logo (red on light cards, white on the deep-red ready/rating cards), wavy red/white divider, red `#9D2235` / dark red `#7E1B2A` / cream `#FBF6EE` / ink `#2A1416`, heavy Cairo Arabic headings, Anton numbers, small “Powered by DorakQR” footer.
 - Customer-facing manifest uses the red Holy Smash theme and icons; `/s/holy-smash` adds to Home Screen as “Holy Smash Burger”.
 - Brand assets live in `app/public/brands/holy-smash/` (`logo-red.png`, `logo-white.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
-- Staff login and staff board also use the `holysmash` theme (logo, colours, fonts); the `/staff` chooser and `/admin` stay in BalaWait branding.
+- Staff login and staff board also use the `holysmash` theme (logo, colours, fonts); the `/staff` chooser and `/admin` stay in DorakQR branding.
 
 ### Customer languages (Arabic / English)
 
@@ -143,7 +145,7 @@ $env:PUBLIC_BASE_URL = "http://localhost:8787"
 node smoke.js
 ```
 
-**89/89 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend) — health/runtime, static CSS/app.js/service worker, pilot shop seed/theme/manifest, Holy Smash Google Maps place URL migration, admin login/create/edit/delete + invalid Google URL rejection, QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
+**91/91 checks passed** locally and against **https://dorakqr.com** on Cloudflare (D1 backend) — health/runtime, static CSS/app.js/service worker, pilot shop seed/theme/manifest, DorakQR branding on customer footer + home page (and no public staff PIN), Holy Smash Google Maps place URL migration, admin login/create/edit/delete + invalid Google URL rejection, QR SVG + stand page QR content matching the shop URL, staff auth/board API + versioned cheap polling (`since` → `unchanged`, bump on changes), English staff chooser/login/board/API, Post/Redirect/Get lookup + refresh-safe notify/ready/cancelled/error URLs, notify screen with no skip button, tracking order creation/reuse, rating/order number, ready ring/stop controls, ETA/overdue hooks, status API, push key + subscription validation/storage, advance → ready → collect, rating validation/storage/Google redirect URL, cancelled/collected states, Arabic/English toggle and safety of `next`, Holy Smash themes/logos. The suite creates a temporary shop and deletes it (cascade) at the end, leaving D1 with only the pilot shop.
 
 ### Legacy Node + Firestore app
 

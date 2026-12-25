@@ -95,6 +95,9 @@ async function follow(client, response, max = 4) {
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification'), 'service worker served');
     const pilot = await (await fetch(`${BASE}/s/holy-smash`)).text();
     ok(pilot.includes('theme-holysmash') && pilot.includes('/brands/holy-smash/logo-red.png') && pilot.includes('class="lang-toggle"'), 'pilot Holy Smash customer page seeded and themed');
+    ok(pilot.includes('Powered by DorakQR') && !pilot.includes('BalaWait'), 'customer footer uses DorakQR brand');
+    const homeHtml = await (await fetch(`${BASE}/`)).text();
+    ok(homeHtml.includes('DORAKQR') && homeHtml.includes('<h1>DorakQR</h1>') && !homeHtml.includes('BalaWait') && !homeHtml.includes('PIN: 1234'), 'home page uses DorakQR brand and does not expose staff PIN');
     const pilotManifest = await (await fetch(`${BASE}/s/holy-smash/manifest.webmanifest`)).json();
     ok(pilotManifest.theme_color === '#9D2235' && pilotManifest.icons[0].src === '/brands/holy-smash/icon-192.png', 'pilot manifest theme');
     const pilotShop = await (await fetch(`${BASE}/o/nope`)).status;

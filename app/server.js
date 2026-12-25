@@ -231,7 +231,7 @@ const ERR = {
 function manifestFor({ name, startUrl, theme = views.THEMES.balawait }) {
   return {
     name,
-    short_name: theme.key === 'holysmash' ? 'Holy Smash' : 'BalaWait',
+    short_name: theme.key === 'holysmash' ? 'Holy Smash' : 'DorakQR',
     description: 'تابع حالة طلبك واعرف وقت الجهوزية بدون تطبيق.',
     start_url: startUrl,
     scope: '/',
@@ -249,7 +249,7 @@ function manifestFor({ name, startUrl, theme = views.THEMES.balawait }) {
 }
 
 app.get('/manifest.webmanifest', (req, res) => {
-  res.type('application/manifest+json').send(manifestFor({ name: 'BalaWait', startUrl: '/' }));
+  res.type('application/manifest+json').send(manifestFor({ name: 'DorakQR', startUrl: '/' }));
 });
 
 app.get('/staff/:slug/manifest.webmanifest', async (req, res) => {
@@ -257,7 +257,7 @@ app.get('/staff/:slug/manifest.webmanifest', async (req, res) => {
   if (!shop) return res.status(404).json({ error: 'not_found' });
   const theme = views.themeOf(shop);
   res.type('application/manifest+json').send(manifestFor({
-    name: theme.key === 'holysmash' ? 'Holy Smash Burger — Staff' : `BalaWait — ${shop.name_ar}`,
+    name: theme.key === 'holysmash' ? 'Holy Smash Burger — Staff' : `DorakQR — ${shop.name_ar}`,
     startUrl: `/staff/${shop.slug}`,
     theme
   }));
@@ -268,7 +268,7 @@ app.get('/s/:slug/manifest.webmanifest', async (req, res) => {
   if (!shop) return res.status(404).json({ error: 'not_found' });
   const theme = views.themeOf(shop);
   res.type('application/manifest+json').send(manifestFor({
-    name: theme.key === 'holysmash' ? 'Holy Smash Burger' : `${shop.name_ar} — BalaWait`,
+    name: theme.key === 'holysmash' ? 'Holy Smash Burger' : `${shop.name_ar} — DorakQR`,
     startUrl: `/s/${shop.slug}`,
     theme
   }));
@@ -765,7 +765,7 @@ if (require.main === module) {
     .catch((error) => console.error('startup: could not ensure pilot shop:', error.message))
     .finally(() => {
       app.listen(PORT, '0.0.0.0', () => {
-        console.log(`BalaWait app (Firestore) on http://localhost:${PORT}`);
+        console.log(`DorakQR app (Firestore) on http://localhost:${PORT}`);
         const interfaces = os.networkInterfaces();
         for (const list of Object.values(interfaces)) {
           for (const net of list || []) {

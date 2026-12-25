@@ -463,12 +463,12 @@ async function follow(client, response, max = 4) {
     ok(themedShop.theme === 'holysmash', 'theme saved on shop');
     const themedLookup = await (await customer.request(`/s/${slug}`)).text();
     ok(themedLookup.includes('theme-holysmash') && themedLookup.includes('/brands/holy-smash/logo-red.png'), 'customer page uses Holy Smash theme and logo');
-    ok(themedLookup.includes('Powered by BalaWait') && !themedLookup.includes('class="brand"'), 'Holy Smash customer page hides BalaWait brand');
+    ok(themedLookup.includes('Powered by DorakQR') && !themedLookup.includes('class="brand"'), 'Holy Smash customer page hides DorakQR brand');
     const themedManifest = await getJson(`/s/${slug}/manifest.webmanifest`);
     ok(themedManifest.data.theme_color === '#9D2235' && themedManifest.data.icons[0].src === '/brands/holy-smash/icon-192.png', 'Holy Smash manifest uses red theme and icons');
     const themedStaffBoard = await (await staff.request(`/staff/${slug}`)).text();
     ok(themedStaffBoard.includes('theme-holysmash') && themedStaffBoard.includes('/brands/holy-smash/logo-red.png'), 'staff board adopts the shop theme and logo');
-    ok(themedStaffBoard.includes('Powered by BalaWait') && !themedStaffBoard.includes('class="brand"'), 'staff board keeps BalaWait only as a small footer credit');
+    ok(themedStaffBoard.includes('Powered by DorakQR') && !themedStaffBoard.includes('class="brand"'), 'staff board keeps DorakQR only as a small footer credit');
     const themedStaffManifest = await getJson(`/staff/${slug}/manifest.webmanifest`);
     ok(themedStaffManifest.data.theme_color === '#9D2235' && themedStaffManifest.data.short_name === 'Holy Smash', 'staff manifest uses the shop theme');
 

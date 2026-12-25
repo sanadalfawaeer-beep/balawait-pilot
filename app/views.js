@@ -73,20 +73,17 @@ const readyBy = (order) => fmtTime(readyAtIso(order));
 const markSvg = (cls = 'mark') => `
   <svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true">
     <circle cx="32" cy="32" r="30" fill="#2F5E8E"/>
-    <text x="32" y="50" text-anchor="middle" font-family="Fraunces, Georgia, serif"
-          font-weight="600" font-size="60" fill="#FBF3E2">B</text>
-    <ellipse cx="36" cy="24" rx="8.5" ry="11" transform="rotate(-20 36 24)" fill="#2F5E8E"/>
-    <path d="M34 16 C38 20 32 28 36 32" fill="none" stroke="#FBF3E2"
-          stroke-width="1.4" stroke-linecap="round"/>
-    <circle cx="47" cy="14" r="1.8" fill="#F1C166"/>
+    <text x="30" y="50" text-anchor="middle" font-family="Fraunces, Georgia, serif"
+          font-weight="600" font-size="60" fill="#FBF3E2">D</text>
+    <circle cx="52" cy="14" r="3" fill="#F1C166"/>
   </svg>`;
 
 const brand = () => `
   <div class="brand">
     ${markSvg()}
     <span>
-      <span class="wordmark">BALAWAIT</span>
-      <span class="wordmark-ar" lang="ar" dir="rtl">بلا انتظار</span>
+      <span class="wordmark">DORAKQR</span>
+      <span class="wordmark-ar" lang="ar" dir="rtl">دورك</span>
     </span>
   </div>`;
 
@@ -98,7 +95,7 @@ const THEMES = {
     appleIcon: '/icons/apple-touch-icon.png',
     icon192: '/icons/icon-192.png',
     icon512: '/icons/icon-512.png',
-    appTitle: 'BalaWait'
+    appTitle: 'DorakQR'
   },
   holysmash: {
     key: 'holysmash',
@@ -137,7 +134,7 @@ const customerBrand = (shop) => {
 };
 
 const poweredLine = (shop) =>
-  themeOf(shop).key === 'holysmash' ? '<p class="powered">Powered by BalaWait</p>' : '';
+  themeOf(shop).key === 'holysmash' ? '<p class="powered">Powered by DorakQR</p>' : '';
 
 /* ---------- Customer translations (Arabic + English) ---------- */
 
@@ -288,7 +285,7 @@ const ct = (lang, key, vars = null) => {
 /* ---------- Staff translations (Arabic + English) ---------- */
 
 const STAFF_T = {
-  chooser_title: { ar: 'اختر المحل — BalaWait', en: 'Choose a shop — BalaWait' },
+  chooser_title: { ar: 'اختر المحل — DorakQR', en: 'Choose a shop — DorakQR' },
   chooser_h1: { ar: 'اختر المحل', en: 'Choose a shop' },
   chooser_sub: { ar: 'اختر المطعم أو الكافيه عشان تكمل للوحة الموظفين.', en: 'Pick the restaurant or café to continue to the staff board.' },
   chooser_empty: { ar: 'ما في محلات بعد. أضف محل من لوحة الإدارة.', en: 'No shops yet. Add a shop from the admin panel.' },
@@ -876,13 +873,13 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null, lan
 /* ---------- Admin ---------- */
 
 const adminLoginPage = ({ error = null } = {}) => layout({
-  title: 'BalaWait admin',
+  title: 'DorakQR admin',
   body: `
   <main class="center-shell">
     <section class="customer-card login-card">
       ${brand()}
       <h1>Admin</h1>
-      <p class="muted">BalaWait pilot controls.</p>
+      <p class="muted">DorakQR pilot controls.</p>
       ${banner('error', error)}
       <form method="post" action="/admin/login" class="lookup-form">
         <label for="password">Password</label>
@@ -909,14 +906,14 @@ const adminShopFields = (shop = null) => {
   <div class="field field--wide">
     <label>Customer theme</label>
     <select name="theme">
-      <option value="balawait" ${themeValue === 'balawait' ? 'selected' : ''}>BalaWait (cobalt / cream)</option>
+      <option value="balawait" ${themeValue === 'balawait' ? 'selected' : ''}>DorakQR (cobalt / cream)</option>
       <option value="holysmash" ${themeValue === 'holysmash' ? 'selected' : ''}>Holy Smash (red / cream + logo)</option>
     </select>
   </div>`;
 };
 
 const adminPage = (shops, baseUrl, { message = null, error = null } = {}) => layout({
-  title: 'BalaWait admin',
+  title: 'DorakQR admin',
   body: `
   <header class="app-top">
     <div class="app-top-inner">
@@ -949,7 +946,7 @@ const adminPage = (shops, baseUrl, { message = null, error = null } = {}) => lay
           <div class="shop-row">
             <div>
               <strong>${esc(shop.name_ar)}</strong>
-              <span class="hint">${esc(shop.slug)} · ETA ${Number(shop.default_eta_min)} د · ${shop.theme === 'holysmash' ? 'Holy Smash theme' : 'BalaWait theme'} · ${shop.google_review_url ? 'Google review ✓' : 'no Google review link'}</span>
+              <span class="hint">${esc(shop.slug)} · ETA ${Number(shop.default_eta_min)} د · ${shop.theme === 'holysmash' ? 'Holy Smash theme' : 'DorakQR theme'} · ${shop.google_review_url ? 'Google review ✓' : 'no Google review link'}</span>
             </div>
             <div class="shop-links">
               <a href="/admin/shops/${esc(encodeURIComponent(shop.id))}/edit">Edit</a>
@@ -965,7 +962,7 @@ const adminPage = (shops, baseUrl, { message = null, error = null } = {}) => lay
 });
 
 const adminEditShopPage = (shop, { message = null, error = null } = {}) => layout({
-  title: `Edit ${shop.name_ar} — BalaWait admin`,
+  title: `Edit ${shop.name_ar} — DorakQR admin`,
   body: `
   <header class="app-top">
     <div class="app-top-inner">
@@ -1025,7 +1022,7 @@ const standPage = (shop, qrSvg) => `<!doctype html>
   <div class="stand">
     <div class="band">
       ${markSvg()}
-      <b>BalaWait</b>
+      <b>DorakQR</b>
     </div>
     <div class="body">
       <h1>امسح وتابع طلبك</h1>
@@ -1033,31 +1030,31 @@ const standPage = (shop, qrSvg) => `<!doctype html>
       <div class="qr">${qrSvg}</div>
       <span class="chip">بدون تطبيق</span>
     </div>
-    <div class="foot">${esc(shop.name_ar)} · BALAWAIT · بلا انتظار</div>
+    <div class="foot">${esc(shop.name_ar)} · DORAKQR · دورك</div>
   </div>
 </body>
 </html>`;
 
 const homePage = () => layout({
-  title: 'BalaWait app',
+  title: 'DorakQR',
   body: `
   <main class="center-shell">
     <section class="customer-card">
       ${brand()}
-      <h1>BalaWait app</h1>
-      <p class="muted">Customer notification layer for Holy Smash Burger.</p>
+      <h1>DorakQR</h1>
+      <p class="muted">QR order tracking and pickup alerts for Holy Smash Burger.</p>
       <div class="home-links">
         <a class="btn btn--primary" href="/s/holy-smash">Customer QR</a>
         <a class="btn btn--secondary" href="/staff/holy-smash">Staff board</a>
         <a class="btn btn--secondary" href="/admin">Admin</a>
       </div>
-      <p class="hint">Holy Smash PIN: 1234 (change from admin) · Customer page: /s/holy-smash</p>
+      <p class="hint">Customer page: /s/holy-smash</p>
     </section>
   </main>`
 });
 
 const notFoundPage = () => layout({
-  title: 'Not found — BalaWait',
+  title: 'Not found — DorakQR',
   body: `
   <main class="center-shell">
     <section class="customer-card">

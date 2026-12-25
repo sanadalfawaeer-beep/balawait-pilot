@@ -207,7 +207,7 @@ function readShopForm(body) {
 function manifestFor({ name, startUrl, theme = views.THEMES.balawait }) {
   return {
     name,
-    short_name: theme.key === 'holysmash' ? 'Holy Smash' : 'BalaWait',
+    short_name: theme.key === 'holysmash' ? 'Holy Smash' : 'DorakQR',
     description: 'تابع حالة طلبك واعرف وقت الجهوزية بدون تطبيق.',
     start_url: startUrl,
     scope: '/',
@@ -276,7 +276,7 @@ app.notFound((c) => c.html(views.notFoundPage(), 404));
 /* ---------- Manifests ---------- */
 
 app.get('/manifest.webmanifest', (c) => c.json(
-  manifestFor({ name: 'BalaWait', startUrl: '/' }),
+  manifestFor({ name: 'DorakQR', startUrl: '/' }),
   200,
   { 'Content-Type': 'application/manifest+json' }
 ));
@@ -287,7 +287,7 @@ app.get('/staff/:slug/manifest.webmanifest', async (c) => {
   const theme = views.themeOf(shop);
   return c.json(
     manifestFor({
-      name: theme.key === 'holysmash' ? 'Holy Smash Burger — Staff' : `BalaWait — ${shop.name_ar}`,
+      name: theme.key === 'holysmash' ? 'Holy Smash Burger — Staff' : `DorakQR — ${shop.name_ar}`,
       startUrl: `/staff/${shop.slug}`,
       theme
     }),
@@ -302,7 +302,7 @@ app.get('/s/:slug/manifest.webmanifest', async (c) => {
   const theme = views.themeOf(shop);
   return c.json(
     manifestFor({
-      name: theme.key === 'holysmash' ? 'Holy Smash Burger' : `${shop.name_ar} — BalaWait`,
+      name: theme.key === 'holysmash' ? 'Holy Smash Burger' : `${shop.name_ar} — DorakQR`,
       startUrl: `/s/${shop.slug}`,
       theme
     }),
