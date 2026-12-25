@@ -153,6 +153,9 @@
       eta_2: '~دقيقتان',
       eta_many: '~{n} دقائق',
       eta_more: '~{n} دقيقة',
+      ready_around: 'جاهز حوالي {time}',
+      eta_overdue: 'أكثر من الوقت المتوقع',
+      eta_overdue_hint: 'كان المتوقع يجهز حوالي {time}',
       thanks: 'شكراً لتقييمك!',
       thanks_redirect: 'شكراً لتقييمك! جاري تحويلك لجوجل...',
       status_new: 'قيد التحضير',
@@ -193,6 +196,9 @@
       eta_2: '~2 min',
       eta_many: '~{n} min',
       eta_more: '~{n} min',
+      ready_around: 'Ready around {time}',
+      eta_overdue: 'Taking longer than expected',
+      eta_overdue_hint: 'Expected around {time}',
       thanks: 'Thanks for your rating!',
       thanks_redirect: 'Thanks for your rating! Redirecting you to Google Maps...',
       status_new: 'Preparing',
@@ -487,6 +493,10 @@
     const readySub = card.querySelector('#readySub');
     const readyNumber = card.querySelector('.ready-number');
     const etaValue = card.querySelector('[data-eta-value]');
+    const etaBox = card.querySelector('[data-eta-box]');
+    const etaHint = card.querySelector('[data-ready-by]');
+    const etaReadyTime = (etaBox && etaBox.dataset.readyTime)
+      || (etaHint ? (etaHint.textContent.match(/\d{1,2}:\d{2}/) || [''])[0] : '');
     const notifyState = card.querySelector('#notifyState');
     const enableNotifyBtn = card.querySelector('#enableNotifyBtn');
     const enableLabel = enableNotifyBtn ? enableNotifyBtn.textContent.trim() : '';
@@ -621,8 +631,19 @@
       const readyAt = Date.parse(card.dataset.readyAt || '');
       if (!Number.isFinite(readyAt)) return;
       const remainingMs = readyAt - Date.now();
-      const mins = Math.max(0, Math.ceil(remainingMs / 60000));
-      etaValue.textContent = formatEtaMinutes(mins);
+      const overdue = remainingMs <= 0;
+      etaValue.textContent = overdue ? tr('eta_overdue') : formatEtaMinutes(Math.max(1, Math.ceil(remainingMs / 60000)));
+      etaValue.classList.toggle('is-overdue', overdue);
+      if (etaBox) etaBox.classList.toggle('is-overdue', overdue);
+      if (etaHint) {
+        if (overdue) {
+          etaHint.textContent = etaReadyTime
+            ? tr('eta_overdue_hint', { time: etaReadyTime })
+            : tr('eta_overdue');
+        } else if (etaReadyTime) {
+          etaHint.textContent = tr('ready_around', { time: etaReadyTime });
+        }
+      }
     }
 
     function paintStars(value) {

@@ -166,6 +166,8 @@ const CUSTOMER_T = {
     status_cancelled: 'ملغي',
     eta_label: 'الوقت المتوقع',
     ready_around: 'جاهز حوالي {time}',
+    eta_overdue: 'أكثر من الوقت المتوقع',
+    eta_overdue_hint: 'كان المتوقع يجهز حوالي {time}',
     notify_default: 'أبقِ الصفحة مفتوحة ليصلك التنبيه',
     notify_enable: 'فعّل الصوت والاهتزاز',
     ready_title: 'طلبك جاهز',
@@ -228,6 +230,8 @@ const CUSTOMER_T = {
     status_cancelled: 'Cancelled',
     eta_label: 'Estimated time',
     ready_around: 'Ready around {time}',
+    eta_overdue: 'Taking longer than expected',
+    eta_overdue_hint: 'Expected around {time}',
     notify_default: 'Keep this page open to get your alert',
     notify_enable: 'Turn on sound & vibration',
     ready_title: 'Your order is ready',
@@ -494,6 +498,8 @@ const statusCardSection = (shop, order, lang = 'ar') => {
   const name = esc(shopName(shop, l));
   const number = Number(order.display_number);
   const eta = Number(order.eta_min);
+  const readyAtMs = Date.parse(readyAtIso(order));
+  const isOverdue = order.status === 'preparing' && Number.isFinite(readyAtMs) && Date.now() > readyAtMs;
   return `
     <section class="status-card ${isReady ? 'is-ready' : ''} ${isCollected ? 'is-collected' : ''} ${isCancelled ? 'is-cancelled' : ''}"
              id="orderStatus"
@@ -515,10 +521,10 @@ const statusCardSection = (shop, order, lang = 'ar') => {
       <div id="activePanel" class="active-panel">
         <div class="order-number">#${number}</div>
         <div class="status-label" data-status-label>${customerStatusLabel(order.status, l)}</div>
-        <div class="eta-box eta-box--primary">
+        <div class="eta-box eta-box--primary ${isOverdue ? 'is-overdue' : ''}" data-eta-box data-ready-time="${esc(readyBy(order))}">
           <span class="eta-label">${ct(l, 'eta_label')}</span>
-          <strong class="eta-value" data-eta-value>${etaCopy(l, eta)}</strong>
-          <span class="eta-hint" data-ready-by>${ct(l, 'ready_around', { time: readyBy(order) })}</span>
+          <strong class="eta-value ${isOverdue ? 'is-overdue' : ''}" data-eta-value>${isOverdue ? ct(l, 'eta_overdue') : etaCopy(l, eta)}</strong>
+          <span class="eta-hint" data-ready-by>${isOverdue ? ct(l, 'eta_overdue_hint', { time: readyBy(order) }) : ct(l, 'ready_around', { time: readyBy(order) })}</span>
         </div>
         <div class="notify-state" id="notifyState">${ct(l, 'notify_default')}</div>
         <button type="button" class="btn btn--secondary btn--block hidden" id="enableNotifyBtn">${ct(l, 'notify_enable')}</button>

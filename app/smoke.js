@@ -87,6 +87,16 @@ async function getJson(pathname, headers = {}) {
   return { response, data };
 }
 
+async function follow(client, response, max = 4) {
+  let current = response;
+  for (let i = 0; i < max && current.status >= 300 && current.status < 400; i += 1) {
+    const location = current.headers.get('location');
+    if (!location) break;
+    current = await client.request(location);
+  }
+  return current;
+}
+
 (async () => {
   const stamp = Date.now().toString(36);
   const slug = `smoke-${stamp}`;
@@ -221,22 +231,27 @@ async function getJson(pathname, headers = {}) {
     const manifest = await getJson(`/s/${slug}/manifest.webmanifest`);
     ok(manifest.response.status === 200 && manifest.data.start_url === `/s/${slug}`, 'customer manifest start URL');
 
-    const lookup5 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
+    const lookup5Post = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
+    let order = await store.lookupOrder(shop.id, today, 5);
+    ok(lookup5Post.status === 303 && Boolean(order) && lookup5Post.headers.get('location') === `/o/${order.token}?step=notify`, 'lookup POST redirects to a refresh-safe notify URL');
+    const lookup5 = await follow(customer, lookup5Post);
     const lookup5Html = await lookup5.text();
     ok(lookup5.status === 200 && lookup5Html.includes('id="notifyStep"'), 'lookup renders notification confirmation screen');
     ok(lookup5Html.includes('اسمح لنا ننبّهك') && lookup5Html.includes('اسمح بالصوت والاهتزاز') && lookup5Html.includes('id="notifyBtn"') && !lookup5Html.includes('skipNotifyBtn') && !lookup5Html.includes('بدون تنبيه'), 'notify screen asks permission for sound/vibration alerts without a skip button');
     ok(lookup5Html.includes('id="notifyBtn" disabled') && lookup5Html.includes('data-notify-tip'), 'notify button waits for JS so an early tap cannot skip push setup');
     ok(lookup5Html.includes('id="orderStatus"') && lookup5Html.includes('statusMount'), 'notify screen embeds hidden status card');
     ok(!lookup5Html.includes('هذا طلبك؟') && !lookup5Html.includes('confirmForm'), 'old order-confirmation screen is gone');
+    const lookup5Reload = await customer.request(lookup5Post.headers.get('location'));
+    const lookup5ReloadHtml = await lookup5Reload.text();
+    ok(lookup5Reload.status === 200 && lookup5ReloadHtml.includes('id="notifyStep"') && lookup5ReloadHtml.includes('اسمح بالصوت والاهتزاز'), 'refreshing the notify URL keeps the customer on the notify step');
 
-    let order = await store.lookupOrder(shop.id, today, 5);
     ok(Boolean(order) && order.display_number === 5, 'tracking order created for entered number');
     ok(order.status === 'preparing', 'tracking order starts as preparing');
     ok(order.lang === 'ar', 'tracking order stores the customer language');
     ok(!Object.prototype.hasOwnProperty.call(order, 'items_text'), 'no order summary field on order');
     ok(order.eta_min === 9, 'tracking order uses shop default ETA');
 
-    const lookup5Again = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
+    const lookup5Again = await follow(customer, await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } }));
     ok(lookup5Again.status === 200 && (await lookup5Again.text()).includes('id="notifyBtn"'), 'second lookup reuses the same tracking order');
     const ordersWith5 = (await store.listOrdersForDate(shop.id, today)).filter((o) => o.display_number === 5).length;
     ok(ordersWith5 === 1, 'no duplicate order on repeated lookup');
@@ -276,19 +291,24 @@ async function getJson(pathname, headers = {}) {
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification') && swText.includes('data.icon') && swText.includes('vibrate'), 'service worker served with icon and vibration options');
     const appJsText = await (await fetch(`${BASE}/app.js`)).text();
-    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية') && appJsText.includes('STAFF_POLL_VISIBLE_MS = 4000') && appJsText.includes('CUSTOMER_POLL_VISIBLE_MS = 5000'), 'client alerts use the boosted chime, no Home Screen tip, and faster polling');
+    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية') && appJsText.includes('STAFF_POLL_VISIBLE_MS = 4000') && appJsText.includes('CUSTOMER_POLL_VISIBLE_MS = 5000') && appJsText.includes('eta_overdue') && appJsText.includes('ready_around'), 'client alerts use the boosted chime, no Home Screen tip, faster polling, and overdue ETA copy');
 
     /* ---------- Invalid lookup numbers ---------- */
 
     const badLookup1 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: 'abc' } });
     const badLookup2 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '0' } });
     const badLookup3 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '10000' } });
-    ok(badLookup1.status === 400 && badLookup2.status === 400 && badLookup3.status === 400, 'invalid order numbers rejected');
+    ok([badLookup1, badLookup2, badLookup3].every((r) => r.status === 303 && (r.headers.get('location') || '').endsWith('?err=invalid')), 'invalid order numbers redirect back with a validation error');
+    const badLookupPage = await follow(customer, badLookup1);
+    const badLookupText = await badLookupPage.text();
+    ok(badLookupPage.status === 200 && badLookupText.includes('أدخل رقم طلب صحيح') && badLookupText.includes('تابع طلبك'), 'invalid lookup error renders on a refresh-safe GET page');
 
     /* ---------- Staff advances → ready ---------- */
 
     const advReady = await staff.request(`/staff/${slug}/orders/${order.id}/advance`, { method: 'POST' });
     ok(advReady.status === 302 && (advReady.headers.get('location') || '').includes('ok=advanced'), 'advance tracking order to ready');
+    const readyRefreshHtml = await (await fetch(`${BASE}/o/${order.token}?step=notify`)).text();
+    ok(readyRefreshHtml.includes('class="status-card is-ready') && !readyRefreshHtml.includes('id="notifyStep"'), 'refreshing the notify URL after ready shows the ready page');
     statusApi = await getJson(`/api/orders/${order.token}`);
     ok(statusApi.data.status === 'ready', 'status API reports ready');
 
@@ -358,22 +378,34 @@ async function getJson(pathname, headers = {}) {
 
     /* ---------- Cancelled tracking order ---------- */
 
-    const lookup6 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '6' } });
-    ok(lookup6.status === 200 && (await lookup6.text()).includes('id="notifyStep"'), 'second customer lookup creates new tracking order');
+    const lookup6Post = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '6' } });
+    const lookup6 = await follow(customer, lookup6Post);
+    ok(lookup6Post.status === 303 && lookup6.status === 200 && (await lookup6.text()).includes('id="notifyStep"'), 'second customer lookup creates new tracking order');
     const order6 = await store.lookupOrder(shop.id, today, 6);
     await staff.request(`/staff/${slug}/orders/${order6.id}/cancel`, { method: 'POST' });
     statusApi = await getJson(`/api/orders/${order6.token}`);
     ok(statusApi.data.status === 'cancelled', 'cancelled tracking order status API');
-    const lookup6Again = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '6' } });
+    const lookup6AgainPost = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '6' } });
+    ok(lookup6AgainPost.status === 303 && (lookup6AgainPost.headers.get('location') || '').endsWith('?err=cancelled'), 'cancelled order lookup redirects with a cancelled error');
+    const lookup6Again = await follow(customer, lookup6AgainPost);
     const lookup6AgainHtml = await lookup6Again.text();
-    ok(lookup6Again.status === 409 && lookup6AgainHtml.includes('هذا الطلب ملغي'), 'cancelled order lookup shows cancelled message');
+    ok(lookup6Again.status === 200 && lookup6AgainHtml.includes('هذا الطلب ملغي'), 'cancelled order lookup shows cancelled message');
     const cancelledHtml = await (await fetch(`${BASE}/o/${order6.token}`)).text();
     ok(cancelledHtml.includes('is-cancelled') && cancelledHtml.includes('تم إلغاء الطلب'), 'cancelled status page');
 
     /* ---------- Collected lookup redirects to final page ---------- */
 
     const lookup5After = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
-    ok(lookup5After.status === 302 && lookup5After.headers.get('location') === `/o/${order.token}`, 'collected number redirects to final status page');
+    ok(lookup5After.status === 303 && lookup5After.headers.get('location') === `/o/${order.token}`, 'collected number redirects to final status page');
+
+    /* ---------- Overdue ETA state ---------- */
+
+    const overdueCreated = new Date(Date.now() - 12 * 60 * 1000).toISOString();
+    const overdueOrder = await store.createTrackingOrder(shop, 8, { createdAt: overdueCreated, eta: 1, lang: 'ar' });
+    const overdueHtml = await (await fetch(`${BASE}/o/${overdueOrder.token}`)).text();
+    ok(overdueHtml.includes('eta-value is-overdue') && overdueHtml.includes('أكثر من الوقت المتوقع') && overdueHtml.includes('كان المتوقع يجهز حوالي') && !overdueHtml.includes('أقل من دقيقة'), 'overdue orders show a late state instead of under-one-minute');
+    const overdueEnHtml = await (await fetch(`${BASE}/o/${overdueOrder.token}?lang=en`)).text();
+    ok(overdueEnHtml.includes('Taking longer than expected') && overdueEnHtml.includes('Expected around') && !overdueEnHtml.includes('under 1 min'), 'overdue ETA state is localized in English');
 
     /* ---------- English / Arabic switch ---------- */
 
@@ -387,9 +419,10 @@ async function getJson(pathname, headers = {}) {
     ok(enLookupHtml.includes('<html lang="en" dir="ltr">') && enLookupHtml.includes('Track your order') && enLookupHtml.includes('Smoke Burger'), 'English lookup page renders LTR with English shop name');
     ok(enLookupHtml.includes(`/lang/ar?next=${encodeURIComponent(`/s/${slug}`)}`) && enLookupHtml.includes('العربية'), 'English lookup page offers Arabic toggle');
 
-    const enLookup = await english.request(`/s/${slug}`, { method: 'POST', form: { number: '7', lang: 'en' } });
+    const enLookupPost = await english.request(`/s/${slug}`, { method: 'POST', form: { number: '7', lang: 'en' } });
+    const enLookup = await follow(english, enLookupPost);
     const enNotifyHtml = await enLookup.text();
-    ok(enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Allow us to alert you') && enNotifyHtml.includes('Allow sound & vibration') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen asks for sound/vibration permission without skip button');
+    ok(enLookupPost.status === 303 && enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Allow us to alert you') && enNotifyHtml.includes('Allow sound & vibration') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen asks for sound/vibration permission without skip button');
     const order7 = await store.lookupOrder(shop.id, today, 7);
     ok(Boolean(order7) && order7.lang === 'en', 'English lookup creates tracking order and stores English language');
     ok(enNotifyHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}?step=notify`)}`) && enNotifyHtml.includes('العربية'), 'notify screen language toggle keeps the order context');

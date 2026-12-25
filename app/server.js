@@ -282,12 +282,16 @@ app.get('/lang/:lang', (req, res) => {
   res.redirect(next);
 });
 
+const CUSTOMER_ERR_CODES = ['rate', 'invalid', 'cancelled', 'server', 'lookup'];
+
 app.get('/s/:slug', async (req, res) => {
   const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
   const lang = getLang(req);
   if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
-  res.send(views.customerLookupPage(shop, { lang, next: `/s/${shop.slug}` }));
+  const errCode = CUSTOMER_ERR_CODES.includes(String(req.query.err)) ? String(req.query.err) : null;
+  const error = errCode ? views.customerErrorMessage(lang, errCode) : null;
+  res.send(views.customerLookupPage(shop, { lang, next: `/s/${shop.slug}`, error }));
 });
 
 app.post('/s/:slug', async (req, res) => {
@@ -295,21 +299,16 @@ app.post('/s/:slug', async (req, res) => {
   if (!shop) return res.status(404).send(views.notFoundPage());
   const lang = getLang(req);
   if (req.body.lang === 'en' || req.body.lang === 'ar') setLangCookie(res, lang);
-  const lookupOptions = { lang, next: `/s/${shop.slug}` };
+  const lookupUrl = `/s/${encodeURIComponent(shop.slug)}`;
 
+  // Always redirect after POST (PRG): refreshing any customer screen stays on a GET URL.
   if (!rateLimit(`lookup:${clientKey(req)}:${shop.id}`, 20, 60 * 1000)) {
-    return res.status(429).send(views.customerLookupPage(shop, {
-      ...lookupOptions,
-      error: views.customerErrorMessage(lang, 'rate')
-    }));
+    return res.redirect(303, `${lookupUrl}?err=rate`);
   }
 
   const number = parseOrderNumber(req.body.number);
   if (!Number.isFinite(number)) {
-    return res.status(400).send(views.customerLookupPage(shop, {
-      ...lookupOptions,
-      error: views.customerErrorMessage(lang, 'invalid')
-    }));
+    return res.redirect(303, `${lookupUrl}?err=invalid`);
   }
 
   let result;
@@ -317,27 +316,18 @@ app.post('/s/:slug', async (req, res) => {
     result = await lookupOrTrackOrder(shop, number, undefined, lang);
   } catch (error) {
     console.error(error);
-    return res.status(500).send(views.customerLookupPage(shop, {
-      ...lookupOptions,
-      error: views.customerErrorMessage(lang, 'server')
-    }));
+    return res.redirect(303, `${lookupUrl}?err=server`);
   }
 
   const order = result.order;
   if (!order) {
     await addEvent(shop.id, null, 'lookup_fail', { number });
-    return res.status(404).send(views.customerLookupPage(shop, {
-      ...lookupOptions,
-      error: views.customerErrorMessage(lang, 'lookup')
-    }));
+    return res.redirect(303, `${lookupUrl}?err=lookup`);
   }
 
   if (order.status === 'cancelled') {
     await addEvent(shop.id, order.id, 'lookup_fail', { number, reason: 'cancelled' });
-    return res.status(409).send(views.customerLookupPage(shop, {
-      ...lookupOptions,
-      error: views.customerErrorMessage(lang, 'cancelled')
-    }));
+    return res.redirect(303, `${lookupUrl}?err=cancelled`);
   }
 
   await addEvent(shop.id, order.id, 'lookup_ok', { number, created: result.created });
@@ -345,11 +335,11 @@ app.post('/s/:slug', async (req, res) => {
     await addEvent(shop.id, order.id, 'tracking_started', { number });
   }
 
-  if (['new', 'preparing', 'ready'].includes(order.status)) {
-    return res.send(views.customerNotifyPage(shop, order, { lang, next: `/o/${order.token}?step=notify` }));
+  if (['new', 'preparing'].includes(order.status)) {
+    return res.redirect(303, `/o/${order.token}?step=notify`);
   }
 
-  res.redirect(`/o/${order.token}`);
+  res.redirect(303, `/o/${order.token}`);
 });
 
 app.get('/o/:token', async (req, res) => {
@@ -360,7 +350,7 @@ app.get('/o/:token', async (req, res) => {
   const lang = getLang(req);
   if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
   await addEvent(order.shop_id, order.id, 'page_open', {});
-  if (req.query.step === 'notify' && ['new', 'preparing', 'ready'].includes(order.status)) {
+  if (req.query.step === 'notify' && ['new', 'preparing'].includes(order.status)) {
     return res.send(views.customerNotifyPage(shop, order, { lang, next: `/o/${order.token}?step=notify` }));
   }
   res.send(views.customerStatusPage(shop, order, { lang, next: `/o/${order.token}` }));

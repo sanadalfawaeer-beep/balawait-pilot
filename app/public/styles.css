@@ -1310,3 +1310,27 @@ html[lang="en"] .theme-holysmash .done-list summary span { font-family: 'Archivo
   .app-top--staff .app-top-meta .shop-label { font-size: 15px; max-width: 170px; }
   .app-top--staff .app-top-right { flex: 1 1 100%; justify-content: flex-start; }
 }
+
+/* ---------- Customer ETA overdue state ---------- */
+
+.eta-box.is-overdue {
+  background: #FFF8E8;
+  border-color: var(--mustard-deep, var(--border-strong));
+}
+.eta-value.is-overdue {
+  font-family: 'Cairo', 'Archivo', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+html[lang="en"] .eta-value.is-overdue,
+html[lang="en"] .theme-holysmash .eta-value.is-overdue {
+  font-family: 'Archivo', 'Segoe UI', sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.eta-box.is-overdue .eta-hint { color: var(--cocoa); opacity: .85; }
