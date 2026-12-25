@@ -42,14 +42,14 @@ Open `http://localhost:3000`.
 | `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) with 3 sample orders |
 | `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; default password `balawait-admin` |
 | `/o/{token}` | Customer ETA / ready / rating page |
-| `/api/staff/{slug}/board` | Live board fragments (18 s polling, staff session) |
+| `/api/staff/{slug}/board` | Live board fragments (4 s polling while visible, immediate on focus, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
 
 `npm run seed` creates two shops in Firestore (project `balawait-pilot`):
 
-- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google link set to the restaurant's direct Google Maps place page (`place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20`). No fake orders.
+- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google link set to the restaurant's direct Google Maps place page (`https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...`). No fake orders.
 - **`rabieh`** — demo café with #1 preparing, #2 ready, #3 collected.
 
 ---
@@ -59,7 +59,7 @@ Open `http://localhost:3000`.
 ### Customer
 
 1. Scans the static QR → enters the order number (digits, 1–9999).
-2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~18 s (or immediately on refresh).
+2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~4 s (or immediately when the board regains focus/refreshes).
 3. **Alert-permission screen:** «اسمح لنا ننبّهك» with one big button «اسمح بالصوت والاهتزاز» / “Allow sound & vibration” (a real `<button>`, disabled until JS is attached, so an early tap can never skip it). Tapping it unlocks audio inside the tap, **plays a short test ring and vibrates immediately**, then — when supported — asks for browser notification permission and subscribes to Web Push (the server sends a welcome push). There is no skip button. Sound + vibration work whether or not notification permission/push succeeds; tips explain any browser limits.
 4. **ETA screen:** order number, «قيد التحضير», live countdown «~8 دقائق», ready-by time, alert status. If the customer reloads the page while waiting, a one-tap «فعّل صوت التنبيه» / “Turn on alert sound” button unlocks audio again.
 5. **Ready:** staff tap «جاهز» → the page switches to the red «طلبك #N جاهز» screen (with a «رقم الطلب» / “Order number” label above the big order number), rings a loud layered 8-pulse chime and vibrates every 2.4 s for up to 25 s (with «إيقاف الصوت» / “Stop sound” and «رنّ التنبيه» / “Ring alert” controls). Collecting, cancelling or undoing the order stops the alert. On supported platforms Web Push is also sent with the order number in the title and body, in the customer's language with the shop's icon.
@@ -69,7 +69,7 @@ Open `http://localhost:3000`.
 
 - `/staff` shows a **shop chooser** listing every restaurant/café in the database; picking one goes to `/staff/{slug}`.
 - Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by BalaWait` footer). `/staff` chooser and `/admin` stay in BalaWait branding.
-- Orders appear automatically when customers enter their numbers; new cards highlight and can chime (optional sound toggle).
+- Orders appear automatically when customers enter their numbers (board polls every 4 s while visible; hidden tabs pause and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
 - Stats: today's tracked orders, preparing, ready now, median prep, on-time %, QR scans.
@@ -91,7 +91,7 @@ Customer screens — lookup, notification confirmation, ETA, ready, rating — h
 ### Alerts — sound, vibration, and Web Push
 
 - **Sound + vibration (primary in-page alert):** browsers have no separate “sound permission” dialog; they only require a user tap to unlock audio. The confirmation screen is that explicit permission ask. Pressing it creates/resumes the `AudioContext` inside the tap, plays a loud two-note test chime and vibrates (`navigator.vibrate([140, 80, 140])`) so the customer knows it works. When the order becomes ready the page rings a **loud layered 8-pulse chime** (triangle + lower square body + bright octave at 988 / 1319 Hz, routed through a `DynamicsCompressor` with a 2.8× master boost) and vibrates (`[320, 140, 320, 140, 620]`) every 2.4 s for 25 s, with «إيقاف الصوت» and «رنّ التنبيه» buttons. `navigator.audioSession.type = 'playback'` is set on iOS Safari so alert tones play like media; Android Chrome supports vibration, **iOS Safari has no vibration API** (sound + full-screen alert still work while the page is open). Actual loudness still depends on the phone's media volume — the app now drives the Web Audio output near its digital limit.
-- **Keep the page open:** the ETA page holds a screen wake lock while visible and polls every 10 s (30 s hidden) so the in-page ring fires; if the customer closes or backgrounds the page, in-page sound stops and only Web Push can reach them. Reloading the ETA page requires one tap on «فعّل صوت التنبيه» because browsers only unlock audio from a gesture.
+- **Keep the page open:** the ETA page holds a screen wake lock while visible and polls every 5 s (20 s hidden) so the in-page ring fires promptly; if the customer closes or backgrounds the page, in-page sound stops and only Web Push can reach them. Reloading the ETA page requires one tap on «فعّل صوت التنبيه» because browsers only unlock audio from a gesture.
 - **Web Push (background notification, when supported):** Android Chrome, desktop browsers, iOS Home Screen web apps (iOS 16.4+), over **HTTPS** or localhost. VAPID keys are generated once and stored in `settings`, or set via `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
 - **End-to-end confirmation on enable:** after saving the subscription, `POST /api/push/subscribe` (with `test: true`) sends a welcome push (`التنبيهات مفعّلة ✓` / `Notifications are on ✓`) through the exact same Web Push path used for ready alerts. If that test fails, the customer stays in sound + vibration mode with a tip instead of a false “push is on”.
 - **Subscription hygiene:** before subscribing, the client checks whether an existing subscription was created with a different VAPID key and refreshes it; if `PushSubscription.toJSON()` is unavailable, `getKey()` buffers are converted to base64url correctly.
@@ -115,7 +115,7 @@ cd app
 npm run smoke
 ```
 
-**102 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with no Home Screen install tip, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
+**103 checks passed** (Firestore backend) — canonical Holy Smash Google Maps URL, admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with no Home Screen install tip and faster polling constants, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 
@@ -136,7 +136,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 
 ## Before the pilot
 
-1. Replace the temporary **PIN** for `holy-smash` in `/admin`; confirm the Arabic/English brand names, the ETA, and that the Google link opens the restaurant's Google Maps place page (currently `https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20` — swap in a Google Business Profile review link `https://g.page/r/.../review` from the manager if he prefers).
+1. Replace the temporary **PIN** for `holy-smash` in `/admin`; confirm the Arabic/English brand names, the ETA, and that the Google link opens the restaurant's Google Maps place page directly (currently the canonical place URL `https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...` — swap in a Google Business Profile review link `https://g.page/r/.../review` from the manager if he prefers).
 2. Render is live at `https://balawait.onrender.com` with `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD` in its environment. If the domain changes, update `PUBLIC_BASE_URL` and redeploy.
 3. Test on the manager's iPad (Safari → Add to Home Screen) and on customer phones (Android + iPhone).
 4. Get the **POS name/vendor** (no replacement — only for order-number validation and real ETA later) and ask whether he knows Smart Pager at 99Grill.

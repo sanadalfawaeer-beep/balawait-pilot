@@ -23,7 +23,7 @@
 | Delivery | Careem, Bites n Bags, own app | search results |
 | Own app | **Holy Smash App** — App Store id6758948127: ordering, delivery/pickup, live tracking, loyalty, AR/EN | App Store |
 
-**Brand colours / logo:** captured from holysmash.net (see section 2 below) and already applied to the customer and staff pages. The site's “Find Us” link (`https://maps.app.goo.gl/v9PTYpwKX47pBDcK6`) resolves to `31.9738261, 35.8409539`, matching the Google place ID `ChIJQb0jW-ihHBUR-e3TmoL5v20`.
+**Brand colours / logo:** captured from holysmash.net (see section 2 below) and already applied to the customer and staff pages. The site's “Find Us” link (`https://maps.app.goo.gl/v9PTYpwKX47pBDcK6`) resolves to `31.9738261, 35.8409539`; the canonical Google Maps place URL uses `31.9738477, 35.8410213`.
 
 ---
 
@@ -70,7 +70,7 @@ Created by `npm run seed` as the real pilot shop:
 | English name | Holy Smash Burger |
 | Staff PIN | `1234` — **change from `/admin` before the dry run** |
 | Default ETA | **8 minutes** — change in `/admin` |
-| Google Maps URL | direct place page: `https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20` (opens the Holy Smash Burger listing in Google Maps, not a search). If the manager gives a Google Business Profile review link (`https://g.page/r/.../review`), paste it in `/admin`. |
+| Google Maps URL | canonical place page: `https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/data=!3m1!4b1!4m6!3m5!1s0x151ca1e85b23bd41:0x6dbff9829ad3edf9!8m2!3d31.9738477!4d35.8410213!16s%2Fg%2F11z9b0px7h?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D` (opens the Holy Smash Burger listing directly). If the manager gives a Google Business Profile review link (`https://g.page/r/.../review`), paste it in `/admin`. |
 
 Customer QR: `/s/holy-smash` · Staff iPad board: `/staff/holy-smash` · Stand: `/stand/holy-smash`
 

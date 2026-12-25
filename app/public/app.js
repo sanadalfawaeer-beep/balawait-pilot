@@ -1,6 +1,11 @@
 'use strict';
 
 (function () {
+  const CUSTOMER_POLL_VISIBLE_MS = 5000;
+  const CUSTOMER_POLL_HIDDEN_MS = 20000;
+  const STAFF_POLL_VISIBLE_MS = 4000;
+  const STAFF_POLL_HIDDEN_MS = 20000;
+
   /* ---------- Shared helpers ---------- */
 
   function configureAudioSession() {
@@ -760,7 +765,11 @@
       });
     }
 
+    let pollInFlight = false;
+
     async function poll() {
+      if (pollInFlight) return;
+      pollInFlight = true;
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(token)}`, { cache: 'no-store' });
         if (!res.ok) return;
@@ -777,13 +786,19 @@
       } catch {
         /* keep the page alive if the network blips */
       } finally {
+        pollInFlight = false;
         schedule();
       }
     }
 
     function schedule() {
       clearTimeout(pollTimer);
-      pollTimer = setTimeout(poll, document.hidden ? 30000 : 10000);
+      pollTimer = setTimeout(poll, document.hidden ? CUSTOMER_POLL_HIDDEN_MS : CUSTOMER_POLL_VISIBLE_MS);
+    }
+
+    function pollNow() {
+      clearTimeout(pollTimer);
+      poll();
     }
 
     async function wakeLock() {
@@ -796,8 +811,16 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         wakeLock();
-        poll();
+        pollNow();
       }
+    });
+
+    window.addEventListener('focus', () => {
+      if (!document.hidden) pollNow();
+    });
+
+    window.addEventListener('online', () => {
+      if (!document.hidden) pollNow();
     });
 
     updateNotifyState();
@@ -949,14 +972,14 @@
       suppressUntil = Date.now() + 800;
     }, { passive: true });
 
-    function schedule(ms = 18000) {
+    function schedule(ms = STAFF_POLL_VISIBLE_MS) {
       clearTimeout(pollTimer);
       pollTimer = setTimeout(poll, ms);
     }
 
     async function poll() {
       if (document.hidden) {
-        schedule(30000);
+        schedule(STAFF_POLL_HIDDEN_MS);
         return;
       }
       if (Date.now() < suppressUntil) {
@@ -986,18 +1009,24 @@
         setConn('offline');
       } finally {
         inFlight = false;
-        schedule(18000);
+        schedule(STAFF_POLL_VISIBLE_MS);
       }
     }
 
+    function refreshNow() {
+      if (document.hidden) return;
+      setConn('ok');
+      schedule(150);
+    }
+
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        setConn('ok');
-        schedule(250);
-      }
+      if (!document.hidden) refreshNow();
     });
 
-    schedule(18000);
+    window.addEventListener('focus', refreshNow);
+    window.addEventListener('online', refreshNow);
+
+    schedule(STAFF_POLL_VISIBLE_MS);
   }
 
   /* ---------- Elapsed ticker (works with replaced cards) ---------- */

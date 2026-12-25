@@ -456,9 +456,10 @@ async function deleteShopCascade(shopId) {
 const DEMO_REVIEW_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('كافيه الرابية عمّان')}`;
 
 // Direct Google Maps place page for Holy Smash Burger (Mecca St, Amman).
-// Place ID verified against the coordinates on holysmash.net's "Find Us" link (31.9738261, 35.8409539).
-const HOLY_SMASH_MAPS_URL = 'https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20';
+// Canonical place URL (coordinates 31.9738477, 35.8410213) — opens the restaurant listing directly.
+const HOLY_SMASH_MAPS_URL = 'https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/data=!3m1!4b1!4m6!3m5!1s0x151ca1e85b23bd41:0x6dbff9829ad3edf9!8m2!3d31.9738477!4d35.8410213!16s%2Fg%2F11z9b0px7h?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D';
 const OLD_HOLY_SMASH_SEARCH_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Holy Smash Burger Mecca St Amman')}`;
+const OLD_HOLY_SMASH_PLACE_ID_URL = 'https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20';
 
 async function ensurePilotShop() {
   let pilot = await getShopBySlug('holy-smash');
@@ -485,11 +486,12 @@ async function ensurePilotShop() {
     reviewHost = new URL(review).hostname;
     decodedReview = decodeURIComponent(review);
   } catch {}
-  const wasSearchPlaceholder = review === OLD_HOLY_SMASH_SEARCH_URL
+  const wasOldMapUrl = review === OLD_HOLY_SMASH_SEARCH_URL
+    || review === OLD_HOLY_SMASH_PLACE_ID_URL
     || (/^(www\.)?google\.[a-z.]+$/i.test(reviewHost)
       && /\/maps\/search/i.test(review)
       && /holy\s*smash/i.test(decodedReview));
-  if (wasSearchPlaceholder) updates.googleReviewUrl = HOLY_SMASH_MAPS_URL;
+  if (wasOldMapUrl) updates.googleReviewUrl = HOLY_SMASH_MAPS_URL;
 
   if (Object.keys(updates).length) {
     await updateShop(pilot.id, updates);

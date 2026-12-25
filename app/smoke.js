@@ -99,6 +99,10 @@ async function getJson(pathname, headers = {}) {
     const health = await getJson('/health');
     ok(health.response.ok && health.data && health.data.ok === true && health.data.db === 'firestore', 'health endpoint (Firestore)');
 
+    const pilotShop = await store.getShopBySlug('holy-smash');
+    const expectedMapsUrl = 'https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/data=!3m1!4b1!4m6!3m5!1s0x151ca1e85b23bd41:0x6dbff9829ad3edf9!8m2!3d31.9738477!4d35.8410213!16s%2Fg%2F11z9b0px7h?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D';
+    ok(Boolean(pilotShop) && pilotShop.google_review_url === expectedMapsUrl, 'Holy Smash uses the canonical Google Maps place URL');
+
     /* ---------- Admin & shop ---------- */
 
     const admin = new Client();
@@ -248,7 +252,7 @@ async function getJson(pathname, headers = {}) {
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification') && swText.includes('data.icon') && swText.includes('vibrate'), 'service worker served with icon and vibration options');
     const appJsText = await (await fetch(`${BASE}/app.js`)).text();
-    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية'), 'client alerts use the boosted chime and show no Home Screen install tip');
+    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية') && appJsText.includes('STAFF_POLL_VISIBLE_MS = 4000') && appJsText.includes('CUSTOMER_POLL_VISIBLE_MS = 5000'), 'client alerts use the boosted chime, no Home Screen tip, and faster polling');
 
     /* ---------- Invalid lookup numbers ---------- */
 
