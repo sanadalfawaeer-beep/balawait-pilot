@@ -1131,6 +1131,33 @@
     schedule(STAFF_POLL_VISIBLE_MS);
   }
 
+  /* ---------- Admin: dialogs (Add shop / Settings) ---------- */
+
+  function initAdminDialogs() {
+    const dialogs = Array.from(document.querySelectorAll('dialog.admin-dialog'));
+    if (!dialogs.length) return;
+    document.querySelectorAll('[data-dialog-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dialog = document.getElementById(btn.getAttribute('data-dialog-open') || '');
+        if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+      });
+    });
+    dialogs.forEach((dialog) => {
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog.querySelectorAll('[data-dialog-close]').forEach((btn) => {
+        btn.addEventListener('click', () => dialog.close());
+      });
+    });
+    const errCode = new URLSearchParams(window.location.search).get('err') || '';
+    const openId = ['rate', 'password_current', 'password_short', 'password_match'].includes(errCode)
+      ? 'settingsDialog'
+      : ['shop', 'slug'].includes(errCode) ? 'createShopDialog' : null;
+    const autoDialog = openId ? document.getElementById(openId) : null;
+    if (autoDialog && typeof autoDialog.showModal === 'function') autoDialog.showModal();
+  }
+
   /* ---------- Admin: copy link buttons ---------- */
 
   function initCopyButtons() {
@@ -1196,6 +1223,7 @@
     if (card) initCustomerStatus(card);
   }
   initStaffBoard();
+  initAdminDialogs();
   initCopyButtons();
   initElapsedTicker();
 })();

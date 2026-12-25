@@ -100,7 +100,8 @@ async function follow(client, response, max = 4) {
       appjsText.includes('CUSTOMER_POLL_SLOW_MS = 60000') &&
       appjsText.includes('STAFF_POLL_STEPS_MS = [4000, 7000, 10000]') &&
       appjsText.includes('isTerminalStatus') &&
-      appjsText.includes('initCopyButtons'),
+      appjsText.includes('initCopyButtons') &&
+      appjsText.includes('initAdminDialogs'),
       'static app.js served with request-budget polling and admin helpers'
     );
     const swText = await sw.text();
@@ -170,6 +171,12 @@ async function follow(client, response, max = 4) {
     ok(
       adminHtml.includes('Pilot shop — protected') && !adminHtml.includes('/admin/shops/holy-smash/delete') && !adminHtml.includes('Base URL:'),
       'pilot shop is protected from deletion and developer banner is gone'
+    );
+    ok(
+      adminHtml.includes('<dialog id="createShopDialog"') && adminHtml.includes('<dialog id="settingsDialog"') &&
+      adminHtml.includes('data-dialog-open="createShopDialog"') && adminHtml.includes('data-dialog-open="settingsDialog"') &&
+      !adminHtml.includes('id="create-shop"'),
+      'create shop and admin settings live in popup dialogs'
     );
 
     const adminAr = new Client();

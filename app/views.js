@@ -876,6 +876,8 @@ const ADMIN_T = {
   title: { ar: 'لوحة الإدارة — DorakQR', en: 'DorakQR admin' },
   edit_title: { ar: 'تعديل {shop} — DorakQR', en: 'Edit {shop} — DorakQR' },
   heading: { ar: 'الإدارة', en: 'Admin' },
+  settings: { ar: 'الإعدادات', en: 'Settings' },
+  close: { ar: 'إغلاق', en: 'Close' },
   home: { ar: 'الرئيسية', en: 'Home' },
   login_h1: { ar: 'لوحة الإدارة', en: 'Admin' },
   login_sub: { ar: 'أدخل كلمة مرور الإدارة للمتابعة.', en: 'Enter the admin password to continue.' },
@@ -901,8 +903,8 @@ const ADMIN_T = {
   google_review_url: { ar: 'رابط تقييم Google', en: 'Google review URL' },
   google_review_hint: { ar: 'رابط صفحة المحل على Google Maps أو رابط التقييم.', en: 'Google Maps place page or review link.' },
   theme: { ar: 'ثيم واجهة الزبون', en: 'Customer theme' },
-  theme_dorakqr: { ar: 'DorakQR (أزرق / كريمي)', en: 'DorakQR (cobalt / cream)' },
-  theme_holysmash: { ar: 'هولي سماش (أحمر / كريمي + شعار)', en: 'Holy Smash (red / cream + logo)' },
+  theme_dorakqr: { ar: 'DorakQR (أزرق / كريمي)', en: 'DorakQR (blue / cream)' },
+  theme_holysmash: { ar: 'هولي سماش (أحمر + شعار)', en: 'Holy Smash (red + logo)' },
   stat_orders: { ar: 'طلبات اليوم', en: 'Orders today' },
   stat_preparing: { ar: 'قيد التحضير', en: 'Preparing' },
   stat_ready: { ar: 'جاهز الآن', en: 'Ready now' },
@@ -1183,13 +1185,16 @@ const adminShopCard = (shop, baseUrl, l) => {
   </article>`;
 };
 
-const adminPage = (shops, baseUrl, { message = null, error = null, lang = 'en' } = {}) => {
+const adminPage = (shops, baseUrl, { message = null, error = null, errorCode = '', lang = 'en' } = {}) => {
   const l = normalizeLang(lang);
+  const code = String(errorCode || '');
+  const createError = error && ['shop', 'slug'].includes(code) ? banner('error', error) : '';
+  const settingsError = error && ['rate', 'password_current', 'password_short', 'password_match'].includes(code) ? banner('error', error) : '';
   return layout({
     title: at(l, 'title'),
     lang: l,
     body: `
-  ${adminHeader(l, '/admin', `<form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
+  ${adminHeader(l, '/admin', `<button type="button" class="link-btn" data-dialog-open="settingsDialog">${esc(at(l, 'settings'))}</button><form method="post" action="/admin/logout"><button class="link-btn">${esc(at(l, 'logout'))}</button></form>`)}
   <main class="admin-shell">
     ${banner('ok', message)}
     ${banner('error', error)}
@@ -1198,25 +1203,40 @@ const adminPage = (shops, baseUrl, { message = null, error = null, lang = 'en' }
         <h1>${esc(at(l, 'shops_h1'))}</h1>
         <p class="muted">${esc(at(l, 'base_url_hint', { base: baseUrl }))}</p>
       </div>
-      <a class="btn btn--primary" href="#create-shop">+ ${esc(at(l, 'add_shop'))}</a>
+      <button type="button" class="btn btn--primary" data-dialog-open="createShopDialog">+ ${esc(at(l, 'add_shop'))}</button>
     </div>
     <section class="admin-shops">
       ${shops.length
         ? shops.map((shop) => adminShopCard(shop, baseUrl, l)).join('')
         : `<div class="panel"><p class="empty">${esc(at(l, 'no_shops'))}</p></div>`}
     </section>
-    <section class="panel" id="create-shop">
-      <div class="panel-head"><h1>${esc(at(l, 'create_shop'))}</h1></div>
+  </main>
+
+  <dialog id="createShopDialog" class="admin-dialog" aria-labelledby="createShopDialogTitle">
+    <div class="admin-dialog-head">
+      <h1 id="createShopDialogTitle">${esc(at(l, 'create_shop'))}</h1>
+      <button type="button" class="admin-dialog-close" data-dialog-close aria-label="${esc(at(l, 'close'))}">×</button>
+    </div>
+    <div class="admin-dialog-body">
+      ${createError}
       <form method="post" action="/admin/shops" class="admin-form">
         <input type="hidden" name="lang" value="${l}">
         ${adminShopFields(null, l)}
         <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'create_btn'))}</button></div>
       </form>
-    </section>
-    <section class="panel admin-password-panel">
-      <div class="panel-head"><h1>${esc(at(l, 'sec_password'))}</h1></div>
-      <p class="hint">${esc(at(l, 'password_hint'))}</p>
-      <form method="post" action="/admin/settings/password" class="admin-form">
+    </div>
+  </dialog>
+
+  <dialog id="settingsDialog" class="admin-dialog admin-dialog--narrow" aria-labelledby="settingsDialogTitle">
+    <div class="admin-dialog-head">
+      <h1 id="settingsDialogTitle">${esc(at(l, 'settings'))}</h1>
+      <button type="button" class="admin-dialog-close" data-dialog-close aria-label="${esc(at(l, 'close'))}">×</button>
+    </div>
+    <div class="admin-dialog-body">
+      ${settingsError}
+      <h2 class="admin-settings-title">${esc(at(l, 'sec_password'))}</h2>
+      <p class="hint admin-settings-hint">${esc(at(l, 'password_hint'))}</p>
+      <form method="post" action="/admin/settings/password" class="admin-form admin-form--stack">
         <input type="hidden" name="lang" value="${l}">
         <div class="field">
           <label for="current_password">${esc(at(l, 'current_password'))}</label>
@@ -1232,8 +1252,8 @@ const adminPage = (shops, baseUrl, { message = null, error = null, lang = 'en' }
         </div>
         <div class="field field--full"><button class="btn btn--primary" type="submit">${esc(at(l, 'change_password_btn'))}</button></div>
       </form>
-    </section>
-  </main>`
+    </div>
+  </dialog>`
   });
 };
 

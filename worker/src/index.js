@@ -623,9 +623,10 @@ app.get('/admin', async (c) => {
     ...shop,
     stats: await db.statsForShop(c.env, shop.id, date)
   })));
+  const errorCode = String(c.req.query('err') || '');
   const message = adminMsg(lang, String(c.req.query('ok') || ''));
-  const error = adminMsg(lang, String(c.req.query('err') || ''));
-  return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, lang }));
+  const error = adminMsg(lang, errorCode);
+  return c.html(views.adminPage(shopsWithStats, baseUrl(c), { message, error, errorCode, lang }));
 });
 
 app.post('/admin/login', async (c) => {
