@@ -444,7 +444,11 @@ async function deleteShopCascade(shopId) {
 /* ---------- Seed ---------- */
 
 const DEMO_REVIEW_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('كافيه الرابية عمّان')}`;
-const HOLY_SMASH_REVIEW_PLACEHOLDER = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Holy Smash Burger Mecca St Amman')}`;
+
+// Direct Google Maps place page for Holy Smash Burger (Mecca St, Amman).
+// Place ID verified against the coordinates on holysmash.net's "Find Us" link (31.9738261, 35.8409539).
+const HOLY_SMASH_MAPS_URL = 'https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20';
+const OLD_HOLY_SMASH_SEARCH_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Holy Smash Burger Mecca St Amman')}`;
 
 async function ensurePilotShop() {
   let pilot = await getShopBySlug('holy-smash');
@@ -455,12 +459,31 @@ async function ensurePilotShop() {
       nameEn: 'Holy Smash Burger',
       pin: '1234',
       eta: 8,
-      googleReviewUrl: HOLY_SMASH_REVIEW_PLACEHOLDER,
+      googleReviewUrl: HOLY_SMASH_MAPS_URL,
       theme: 'holysmash'
     });
-    console.log('Created pilot shop holy-smash (PIN 1234, ETA 8 min) — replace PIN and Google review link from /admin');
-  } else if (pilot.theme !== 'holysmash') {
-    await updateShop(pilot.id, { theme: 'holysmash' });
+    console.log('Created pilot shop holy-smash (PIN 1234, ETA 8 min) — replace PIN from /admin');
+    return pilot;
+  }
+
+  const updates = {};
+  if (pilot.theme !== 'holysmash') updates.theme = 'holysmash';
+  const review = String(pilot.google_review_url || '');
+  let reviewHost = '';
+  let decodedReview = review;
+  try {
+    reviewHost = new URL(review).hostname;
+    decodedReview = decodeURIComponent(review);
+  } catch {}
+  const wasSearchPlaceholder = review === OLD_HOLY_SMASH_SEARCH_URL
+    || (/^(www\.)?google\.[a-z.]+$/i.test(reviewHost)
+      && /\/maps\/search/i.test(review)
+      && /holy\s*smash/i.test(decodedReview));
+  if (wasSearchPlaceholder) updates.googleReviewUrl = HOLY_SMASH_MAPS_URL;
+
+  if (Object.keys(updates).length) {
+    await updateShop(pilot.id, updates);
+    pilot = await getShopBySlug('holy-smash');
   }
   return pilot;
 }

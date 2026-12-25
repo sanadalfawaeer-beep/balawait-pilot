@@ -2,7 +2,7 @@
 
 The customer notification layer for counter pickup. The café's **original POS confirms the order**; BalaWait is separate and handles only:
 
-**scan QR → enter order number → confirm notifications → see ETA → get notified when ready → rate → Google review.**
+**scan QR → enter order number → confirm notifications → see ETA → get notified when ready → rate → Google Maps listing.**
 
 No order summary, no seller order creation, no POS replacement.
 
@@ -42,14 +42,14 @@ Open `http://localhost:3000`.
 | `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) with 3 sample orders |
 | `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; default password `balawait-admin` |
 | `/o/{token}` | Customer ETA / ready / rating page |
-| `/api/staff/{slug}/board` | Live board fragments (3 s polling, staff session) |
+| `/api/staff/{slug}/board` | Live board fragments (18 s polling, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
 
 `npm run seed` creates two shops in Firestore (project `balawait-pilot`):
 
-- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google review URL set to a temporary Google Maps search. No fake orders.
+- **`holy-smash`** — هولي سماش برجر / Holy Smash Burger, PIN `1234` (temporary), ETA **8 min**, Google link set to the restaurant's direct Google Maps place page (`place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20`). No fake orders.
 - **`rabieh`** — demo café with #1 preparing, #2 ready, #3 collected.
 
 ---
@@ -59,11 +59,11 @@ Open `http://localhost:3000`.
 ### Customer
 
 1. Scans the static QR → enters the order number (digits, 1–9999).
-2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~3 s.
-3. **Notification confirmation screen:** «فعّل التنبيهات» — unlocks audio, asks for notification permission, subscribes to Web Push when supported. «مش الآن» skips to the ETA screen without notifications (can enable later from the status page).
+2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~18 s (or immediately on refresh).
+3. **Notification confirmation screen:** «فعّل التنبيهات» — unlocks audio, asks for notification permission, subscribes to Web Push when supported. There is no “continue without notifications” button; if permission is denied or push is unavailable, the button still advances to the ETA screen using in-page chime/vibration, and the ETA screen offers «تفعيل التنبيهات» again.
 4. **ETA screen:** order number, «قيد التحضير», live countdown «~8 دقائق», ready-by time, notification status.
 5. **Ready:** staff tap «جاهز» → Web Push sent to stored subscriptions → open page switches to the navy «طلبك جاهز» screen, chimes and vibrates (tab title changes).
-6. **Rating:** staff tap «تم التسليم» (or customer taps «استلمت طلبي — قيّم تجربتك» on the ready screen) → 1–5 star screen → rating stored → short thank-you → **redirect to the shop's Google review URL**.
+6. **Rating:** staff tap «تم التسليم» (or customer taps «استلمت طلبي — قيّم تجربتك» on the ready screen) → 1–5 star screen → rating stored → short thank-you → **redirect to the shop's direct Google Maps place page** (e.g. Holy Smash Burger's listing, not a Google search).
 
 ### Staff (iPad-first)
 
@@ -83,6 +83,10 @@ Shop `holy-smash` uses the **`holysmash` customer theme** (set in `/admin` → E
 - Customer-facing manifest uses the red Holy Smash theme and icons; `/s/holy-smash` adds to Home Screen as “Holy Smash Burger”.
 - Brand assets live in `app/public/brands/holy-smash/` (`logo-red.png`, `logo-white.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
 - Staff login and staff board also use the `holysmash` theme (logo, colours, fonts); the `/staff` chooser and `/admin` stay in BalaWait branding.
+
+### Customer languages (Arabic / English)
+
+Customer screens — lookup, notification confirmation, ETA, ready, rating — have a pill toggle above the card (`English` on Arabic pages, `العربية` on English pages). Arabic (RTL) is the default; choosing English sets a `bw_lang` cookie, switches to `dir="ltr"`, uses `name_en` for the shop, and translates the customer copy, ETA formatting and dynamic JS messages (chime/ready states, rating thanks, page titles). Switching language on the notification step keeps the order context (`/o/{token}?step=notify`), and on the status page keeps `/o/{token}`. The `/staff` chooser, staff board and `/admin` remain Arabic.
 
 ### Notifications — what works where
 
@@ -105,7 +109,7 @@ cd app
 npm run smoke
 ```
 
-**85 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen, tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
+**97 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen (no skip button), tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 
@@ -126,7 +130,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 
 ## Before the pilot
 
-1. Replace the temporary **PIN** and **Google review URL** for `holy-smash` in `/admin`; confirm the Arabic brand name and the ETA.
+1. Replace the temporary **PIN** for `holy-smash` in `/admin`; confirm the Arabic/English brand names, the ETA, and that the Google link opens the restaurant's Google Maps place page (currently `https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20` — swap in a Google Business Profile review link `https://g.page/r/.../review` from the manager if he prefers).
 2. Render is live at `https://balawait.onrender.com` with `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD` in its environment. If the domain changes, update `PUBLIC_BASE_URL` and redeploy.
 3. Test on the manager's iPad (Safari → Add to Home Screen) and on customer phones (Android + iPhone).
 4. Get the **POS name/vendor** (no replacement — only for order-number validation and real ETA later) and ask whether he knows Smart Pager at 99Grill.
@@ -137,7 +141,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - No POS validation: any number 1–9999 creates a tracker card; staff can cancel wrong/prank cards.
 - No per-order ETA, no repeat-ring button, no auto-expiry, no low-rating gating (all ratings redirect to Google).
 - No seller order creation, no order items, no WhatsApp/phone capture.
-- Arabic-only product UI.
+- Customer UI is Arabic-first with an English toggle; staff, chooser and admin UI are Arabic-only.
 - One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.
 - Firestore is on the free Spark tier; Firestore security rules are not used because all access is server-side via the service account.
 - Render free web service sleeps after inactivity; first request after sleep is slower.

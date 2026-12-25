@@ -49,6 +49,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-secret-change-me';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'balawait-admin';
 const COOKIE_SHOP = 'bw_shop';
 const COOKIE_ADMIN = 'bw_admin';
+const COOKIE_LANG = 'bw_lang';
 
 if (process.env.NODE_ENV === 'production') {
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'dev-secret-change-me') {
@@ -150,6 +151,22 @@ function getShopSession(req) {
 function getAdminSession(req) {
   const payload = verifySession(readCookie(req, COOKIE_ADMIN));
   return payload && payload.role === 'admin' ? payload : null;
+}
+
+function getLang(req) {
+  if (req.query && (req.query.lang === 'en' || req.query.lang === 'ar')) return req.query.lang;
+  if (req.body && (req.body.lang === 'en' || req.body.lang === 'ar')) return req.body.lang;
+  return readCookie(req, COOKIE_LANG) === 'en' ? 'en' : 'ar';
+}
+
+function setLangCookie(res, lang) {
+  res.cookie(COOKIE_LANG, lang === 'en' ? 'en' : 'ar', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 180 * 24 * 60 * 60 * 1000
+  });
 }
 
 /* ---------- Small helpers ---------- */
@@ -257,23 +274,42 @@ app.get('/s/:slug/manifest.webmanifest', async (req, res) => {
 
 /* ---------- Customer ---------- */
 
+app.get('/lang/:lang', (req, res) => {
+  const lang = req.params.lang === 'en' ? 'en' : 'ar';
+  setLangCookie(res, lang);
+  let next = String(req.query.next || '/');
+  if (!next.startsWith('/') || next.startsWith('//')) next = '/';
+  res.redirect(next);
+});
+
 app.get('/s/:slug', async (req, res) => {
   const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
-  res.send(views.customerLookupPage(shop));
+  const lang = getLang(req);
+  if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
+  res.send(views.customerLookupPage(shop, { lang, next: `/s/${shop.slug}` }));
 });
 
 app.post('/s/:slug', async (req, res) => {
   const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
+  const lang = getLang(req);
+  if (req.body.lang === 'en' || req.body.lang === 'ar') setLangCookie(res, lang);
+  const lookupOptions = { lang, next: `/s/${shop.slug}` };
 
   if (!rateLimit(`lookup:${clientKey(req)}:${shop.id}`, 20, 60 * 1000)) {
-    return res.status(429).send(views.customerLookupPage(shop, { error: ERR.rate }));
+    return res.status(429).send(views.customerLookupPage(shop, {
+      ...lookupOptions,
+      error: views.customerErrorMessage(lang, 'rate')
+    }));
   }
 
   const number = parseOrderNumber(req.body.number);
   if (!Number.isFinite(number)) {
-    return res.status(400).send(views.customerLookupPage(shop, { error: 'أدخل رقم طلب صحيح (1 – 9999).' }));
+    return res.status(400).send(views.customerLookupPage(shop, {
+      ...lookupOptions,
+      error: views.customerErrorMessage(lang, 'invalid')
+    }));
   }
 
   let result;
@@ -281,18 +317,27 @@ app.post('/s/:slug', async (req, res) => {
     result = await lookupOrTrackOrder(shop, number);
   } catch (error) {
     console.error(error);
-    return res.status(500).send(views.customerLookupPage(shop, { error: ERR.server }));
+    return res.status(500).send(views.customerLookupPage(shop, {
+      ...lookupOptions,
+      error: views.customerErrorMessage(lang, 'server')
+    }));
   }
 
   const order = result.order;
   if (!order) {
     await addEvent(shop.id, null, 'lookup_fail', { number });
-    return res.status(404).send(views.customerLookupPage(shop, { error: ERR.lookup }));
+    return res.status(404).send(views.customerLookupPage(shop, {
+      ...lookupOptions,
+      error: views.customerErrorMessage(lang, 'lookup')
+    }));
   }
 
   if (order.status === 'cancelled') {
     await addEvent(shop.id, order.id, 'lookup_fail', { number, reason: 'cancelled' });
-    return res.status(409).send(views.customerLookupPage(shop, { error: ERR.cancelled }));
+    return res.status(409).send(views.customerLookupPage(shop, {
+      ...lookupOptions,
+      error: views.customerErrorMessage(lang, 'cancelled')
+    }));
   }
 
   await addEvent(shop.id, order.id, 'lookup_ok', { number, created: result.created });
@@ -300,8 +345,8 @@ app.post('/s/:slug', async (req, res) => {
     await addEvent(shop.id, order.id, 'tracking_started', { number });
   }
 
-  if (['preparing', 'ready'].includes(order.status) || order.status === 'new') {
-    return res.send(views.customerNotifyPage(shop, order));
+  if (['new', 'preparing', 'ready'].includes(order.status)) {
+    return res.send(views.customerNotifyPage(shop, order, { lang, next: `/o/${order.token}?step=notify` }));
   }
 
   res.redirect(`/o/${order.token}`);
@@ -312,8 +357,13 @@ app.get('/o/:token', async (req, res) => {
   if (!order) return res.status(404).send(views.notFoundPage());
   const shop = await getShopById(order.shop_id);
   if (!shop) return res.status(404).send(views.notFoundPage());
+  const lang = getLang(req);
+  if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
   await addEvent(order.shop_id, order.id, 'page_open', {});
-  res.send(views.customerStatusPage(shop, order));
+  if (req.query.step === 'notify' && ['new', 'preparing', 'ready'].includes(order.status)) {
+    return res.send(views.customerNotifyPage(shop, order, { lang, next: `/o/${order.token}?step=notify` }));
+  }
+  res.send(views.customerStatusPage(shop, order, { lang, next: `/o/${order.token}` }));
 });
 
 app.get('/api/orders/:token', async (req, res) => {

@@ -1096,3 +1096,62 @@ dialog.sheet[open] { display: block; animation: sheetIn .22s ease-out; }
 .theme-holysmash .mode-banner { background: #FFFFFF; border-color: var(--border-strong); }
 .theme-holysmash .board-head h2 { font-family: 'Cairo', sans-serif; font-weight: 800; }
 .theme-holysmash .staff-shell .powered { margin-top: 22px; }
+
+/* ---------- Customer language toggle + English pages ---------- */
+
+.customer-wrap {
+  width: min(430px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.customer-topbar {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 40px;
+}
+.customer-wrap > .customer-card,
+.customer-wrap > .status-card { width: 100%; }
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--cocoa);
+  background: var(--white);
+  color: var(--cocoa);
+  font-family: 'Archivo', 'DM Sans', 'Cairo', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 3px 10px rgba(66, 48, 45, .08);
+  transition: background .12s ease, transform .12s ease;
+}
+.lang-toggle:hover { background: var(--cream); }
+.lang-toggle:active { transform: translateY(1px); }
+.lang-toggle svg { flex: none; }
+.theme-holysmash .lang-toggle { color: var(--cobalt); font-family: 'Archivo', 'Cairo', sans-serif; letter-spacing: .03em; border-color: var(--cocoa); }
+
+html[lang="en"] body { font-family: 'DM Sans', 'Archivo', 'Segoe UI', sans-serif; }
+html[lang="en"] .btn,
+html[lang="en"] .lookup-form label,
+html[lang="en"] .field label { font-family: 'DM Sans', 'Archivo', sans-serif; }
+html[lang="en"] .theme-holysmash { font-family: 'Archivo', 'Segoe UI', sans-serif; }
+html[lang="en"] .theme-holysmash h1,
+html[lang="en"] .theme-holysmash h2,
+html[lang="en"] .theme-holysmash .notify-title,
+html[lang="en"] .theme-holysmash .rating-panel h2,
+html[lang="en"] .theme-holysmash .status-label {
+  font-family: 'Anton', 'Archivo', sans-serif;
+  font-weight: 400;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+html[lang="en"] .theme-holysmash .status-label { font-size: 18px; }
+html[lang="en"] .theme-holysmash .btn,
+html[lang="en"] .theme-holysmash .lookup-form label,
+html[lang="en"] .theme-holysmash .field label { font-family: 'Archivo', 'Segoe UI', sans-serif; font-weight: 700; }
+html[lang="en"] .theme-holysmash .eta-value { font-family: 'Anton', 'Archivo', sans-serif; font-weight: 400; letter-spacing: .01em; }
+html[lang="en"] .theme-holysmash .rating-thanks { font-family: 'Anton', 'Archivo', sans-serif; font-weight: 400; text-transform: none; letter-spacing: .02em; }

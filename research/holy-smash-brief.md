@@ -2,7 +2,7 @@
 
 **Pilot status:** the manager we met in the Dawood district is ready to use the app. Brand and public details below are from public listings (checked 25 Dec 2026); confirm with the manager before printing anything.
 
-**Note:** `https://www.holysmash.net/` could not be fetched from our network on 25 Dec 2026 (connection timed out after DNS resolved to a Vercel IP). Details below come from public search results, Careem, the App Store listing and business listings. Ask the manager for the current menu / links / Google review link.
+**Note:** `https://www.holysmash.net/` was fetched on 25 Dec 2026. Details below come from the official site, public search results, Careem, the App Store listing and business listings. Ask the manager for the current menu / links / Google review link.
 
 ---
 
@@ -17,13 +17,13 @@
 | Phone | +962 7 9575 1055 (public listing — verify) | Exa / Top-Rated |
 | Hours | ~12:00 PM – 1:00 AM; Thu until 2:00 AM; Fri 1:30 PM – 2:00 AM (per one listing) | Top-Rated listing |
 | Rating | 4.8 (771 ratings on Careem; 194 Google reviews on one tracker) | Careem, Top-Rated |
-| Website | holysmash.net (did not load from our network) | search listing |
+| Website | holysmash.net | official site |
 | Linktree | linktr.ee/holysmashburger.jo | Exa listing |
 | Facebook | facebook.com/761143250424790 | Exa listing |
 | Delivery | Careem, Bites n Bags, own app | search results |
 | Own app | **Holy Smash App** — App Store id6758948127: ordering, delivery/pickup, live tracking, loyalty, AR/EN | App Store |
 
-**Brand colours / logo:** not captured yet because the site did not load. Get the logo/colour from the manager or the App Store icon before making shop-branded pages.
+**Brand colours / logo:** captured from holysmash.net (see section 2 below) and already applied to the customer and staff pages. The site's “Find Us” link (`https://maps.app.goo.gl/v9PTYpwKX47pBDcK6`) resolves to `31.9738261, 35.8409539`, matching the Google place ID `ChIJQb0jW-ihHBUR-e3TmoL5v20`.
 
 ---
 
@@ -70,7 +70,7 @@ Created by `npm run seed` as the real pilot shop:
 | English name | Holy Smash Burger |
 | Staff PIN | `1234` — **change from `/admin` before the dry run** |
 | Default ETA | **8 minutes** — change in `/admin` |
-| Google review URL | temporary Google Maps search for “Holy Smash Burger Mecca St Amman” — **replace with the real Google Business Profile review link** |
+| Google Maps URL | direct place page: `https://www.google.com/maps/place/?q=place_id:ChIJQb0jW-ihHBUR-e3TmoL5v20` (opens the Holy Smash Burger listing in Google Maps, not a search). If the manager gives a Google Business Profile review link (`https://g.page/r/.../review`), paste it in `/admin`. |
 
 Customer QR: `/s/holy-smash` · Staff iPad board: `/staff/holy-smash` · Stand: `/stand/holy-smash`
 
@@ -78,7 +78,7 @@ Customer QR: `/s/holy-smash` · Staff iPad board: `/staff/holy-smash` · Stand: 
 
 ## 6. What to get from the manager before the dry run
 
-1. **Google review link** — from Google Business Profile → Ask for reviews (looks like `https://g.page/r/.../review`).
+1. **Google review link (optional)** — the app already opens the restaurant's direct Google Maps place page; if the manager prefers the review form directly, get it from Google Business Profile → Ask for reviews (looks like `https://g.page/r/.../review`).
 2. **Confirm the Arabic brand name** — هولي سماش برجر vs هولي سماش.
 3. **Current ETA** — what should the customer see for in-store pickup at normal vs rush times? (We use one shop default for now.)
 4. **POS name + vendor** and whether it prints its own order numbers (they must match what the customer types).

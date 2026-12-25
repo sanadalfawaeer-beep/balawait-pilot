@@ -76,12 +76,84 @@
     return outputArray;
   }
 
+  const PAGE_LANG = document.documentElement.lang === 'en' ? 'en' : 'ar';
+
+  const CUSTOMER_JS = {
+    ar: {
+      enabling: 'جارٍ التفعيل...',
+      notify_push: 'التنبيهات مفعّلة ✓ — رح يوصلك إشعار لما يجهز',
+      notify_inpage: 'التنبيه شغال وأنت على الصفحة ✓ — أبقِ الصفحة مفتوحة',
+      notify_none: 'التنبيهات مش مفعّلة — أبقِ الصفحة مفتوحة أو فعّلها',
+      eta_under: 'أقل من دقيقة',
+      eta_1: '~دقيقة',
+      eta_2: '~دقيقتان',
+      eta_many: '~{n} دقائق',
+      eta_more: '~{n} دقيقة',
+      thanks: 'شكراً لتقييمك!',
+      thanks_redirect: 'شكراً لتقييمك! جاري تحويلك لجوجل...',
+      status_new: 'قيد التحضير',
+      status_preparing: 'قيد التحضير',
+      status_ready: 'جاهز',
+      status_collected: 'تم التسليم',
+      status_cancelled: 'ملغي',
+      title_active: 'طلبك #{n} — BalaWait',
+      title_ready: '✓ طلبك جاهز — BalaWait',
+      title_rating: 'قيّم تجربتك — BalaWait',
+      title_cancelled: 'تم إلغاء الطلب — BalaWait',
+      ready_title: 'طلبك جاهز',
+      ready_sub: 'تفضل عالكاونتر — منستناك',
+      collected_title: 'بالهناء والشفاء',
+      collected_sub: 'شكراً لزيارتك — قيّم تجربتك',
+      cancelled_title: 'تم إلغاء الطلب',
+      cancelled_sub: 'احكي مع الموظف إذا في أي سؤال'
+    },
+    en: {
+      enabling: 'Enabling...',
+      notify_push: "Notifications are on ✓ — we'll notify you when it's ready",
+      notify_inpage: 'Alerts are on while this page is open ✓ — keep it open',
+      notify_none: 'Notifications are off — keep this page open or turn them on',
+      eta_under: 'under 1 min',
+      eta_1: '~1 min',
+      eta_2: '~2 min',
+      eta_many: '~{n} min',
+      eta_more: '~{n} min',
+      thanks: 'Thanks for your rating!',
+      thanks_redirect: 'Thanks for your rating! Redirecting you to Google Maps...',
+      status_new: 'Preparing',
+      status_preparing: 'Preparing',
+      status_ready: 'Ready',
+      status_collected: 'Picked up',
+      status_cancelled: 'Cancelled',
+      title_active: 'Order #{n} — BalaWait',
+      title_ready: '✓ Your order is ready — BalaWait',
+      title_rating: 'Rate your visit — BalaWait',
+      title_cancelled: 'Order cancelled — BalaWait',
+      ready_title: 'Your order is ready',
+      ready_sub: "Pick it up at the counter — we're waiting for you",
+      collected_title: 'Enjoy your meal',
+      collected_sub: 'Thanks for visiting — rate your experience',
+      cancelled_title: 'Order cancelled',
+      cancelled_sub: 'Please ask the staff if you have any questions'
+    }
+  };
+
+  function tr(key, vars = null) {
+    const table = CUSTOMER_JS[PAGE_LANG] || CUSTOMER_JS.ar;
+    let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : key;
+    if (vars) {
+      Object.keys(vars).forEach((name) => {
+        text = text.replace(new RegExp(`\\{${name}\\}`, 'g'), String(vars[name]));
+      });
+    }
+    return text;
+  }
+
   function formatEtaMinutes(mins) {
-    if (mins <= 0) return 'أقل من دقيقة';
-    if (mins === 1) return '~دقيقة';
-    if (mins === 2) return '~دقيقتان';
-    if (mins <= 10) return `~${mins} دقائق`;
-    return `~${mins} دقيقة`;
+    if (mins <= 0) return tr('eta_under');
+    if (mins === 1) return tr('eta_1');
+    if (mins === 2) return tr('eta_2');
+    if (mins <= 10) return tr('eta_many', { n: mins });
+    return tr('eta_more', { n: mins });
   }
 
   /* ---------- Notifications (Web Push when available, in-page fallback otherwise) ---------- */
@@ -143,25 +215,22 @@
     const mount = document.getElementById('statusMount');
     const card = document.getElementById('orderStatus');
     const notifyBtn = document.getElementById('notifyBtn');
-    const skipBtn = document.getElementById('skipNotifyBtn');
-    const errEl = document.getElementById('notifyError');
     if (!step || !mount || !card) return;
 
     const token = card.dataset.token || step.dataset.token;
     let busy = false;
 
-    function go(result, skipped) {
+    function go(result) {
       step.classList.add('hidden');
       mount.classList.remove('hidden');
       try {
         history.replaceState({}, '', `/o/${encodeURIComponent(token)}`);
       } catch {}
-      const mode = skipped ? 'none' : result.mode;
       initCustomerStatus(card, {
         token,
-        audioCtx: skipped ? null : result.audioCtx,
-        soundEnabled: skipped ? false : Boolean(result.audioCtx) || result.pushSubscribed,
-        notifyMode: mode
+        audioCtx: result.audioCtx || null,
+        soundEnabled: Boolean(result.audioCtx) || Boolean(result.pushSubscribed),
+        notifyMode: result.mode || 'none'
       });
     }
 
@@ -170,28 +239,18 @@
         event.preventDefault();
         if (busy) return;
         busy = true;
-        notifyBtn.textContent = 'جارٍ التفعيل...';
+        notifyBtn.textContent = tr('enabling');
         notifyBtn.classList.add('is-loading');
-        if (errEl) errEl.classList.add('hidden');
         try {
           const result = await requestNotifications(token);
           if (result.audioCtx) {
             storageSet('bw_sound', '1');
           }
-          go(result, false);
+          go(result);
         } catch (error) {
           console.warn(error);
-          go({ mode: 'none', audioCtx: null, pushSubscribed: false }, false);
+          go({ mode: 'none', audioCtx: null, pushSubscribed: false });
         }
-      });
-    }
-
-    if (skipBtn) {
-      skipBtn.addEventListener('click', (event) => {
-        event.preventDefault();
-        if (busy) return;
-        busy = true;
-        go({ mode: 'none', audioCtx: null, pushSubscribed: false }, true);
       });
     }
   }
@@ -213,11 +272,11 @@
     let redirecting = false;
 
     const labels = {
-      new: 'قيد التحضير',
-      preparing: 'قيد التحضير',
-      ready: 'جاهز',
-      collected: 'تم التسليم',
-      cancelled: 'ملغي'
+      new: tr('status_preparing'),
+      preparing: tr('status_preparing'),
+      ready: tr('status_ready'),
+      collected: tr('status_collected'),
+      cancelled: tr('status_cancelled')
     };
 
     const statusLabelEl = card.querySelector('[data-status-label]');
@@ -254,11 +313,11 @@
     function updateNotifyState() {
       if (notifyState) {
         if (notifyMode === 'push') {
-          notifyState.textContent = 'التنبيهات مفعّلة ✓ — رح يوصلك إشعار لما يجهز';
+          notifyState.textContent = tr('notify_push');
         } else if (notifyMode === 'inpage') {
-          notifyState.textContent = 'التنبيه شغال وأنت على الصفحة ✓ — أبقِ الصفحة مفتوحة';
+          notifyState.textContent = tr('notify_inpage');
         } else {
-          notifyState.textContent = 'التنبيهات مش مفعّلة — أبقِ الصفحة مفتوحة أو فعّلها';
+          notifyState.textContent = tr('notify_none');
         }
         notifyState.classList.toggle('is-on', notifyMode !== 'none');
       }
@@ -271,7 +330,7 @@
       enableNotifyBtn.addEventListener('click', async () => {
         enableNotifyBtn.disabled = true;
         const previous = enableNotifyBtn.textContent;
-        enableNotifyBtn.textContent = 'جارٍ التفعيل...';
+        enableNotifyBtn.textContent = tr('enabling');
         try {
           const result = await requestNotifications(token);
           notifyMode = result.mode;
@@ -310,7 +369,7 @@
       paintStars(ratingValue);
       if (ratingThanks) {
         ratingThanks.classList.add('hidden');
-        ratingThanks.textContent = 'شكراً لتقييمك!';
+        ratingThanks.textContent = tr('thanks');
       }
       if (ratingHint) ratingHint.classList.remove('hidden');
       if (reviewLink) reviewLink.classList.add('hidden');
@@ -323,7 +382,7 @@
       paintStars(value);
       const reviewUrl = card.dataset.reviewUrl || '';
       if (ratingThanks) {
-        ratingThanks.textContent = withRedirect && reviewUrl ? 'شكراً لتقييمك! جاري تحويلك لجوجل...' : 'شكراً لتقييمك!';
+        ratingThanks.textContent = withRedirect && reviewUrl ? tr('thanks_redirect') : tr('thanks');
         ratingThanks.classList.remove('hidden');
       }
       if (ratingHint) ratingHint.classList.add('hidden');
@@ -364,29 +423,29 @@
 
     function showActive(status) {
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
-      if (statusLabelEl) statusLabelEl.textContent = labels[status] || 'قيد التحضير';
+      if (statusLabelEl) statusLabelEl.textContent = labels[status] || tr('status_preparing');
       updateEta();
-      document.title = `طلبك #${card.dataset.displayNumber || ''} — BalaWait`;
+      document.title = tr('title_active', { n: card.dataset.displayNumber || '' });
     }
 
     function showReady() {
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-ready');
       if (readyCheck) readyCheck.textContent = '✓';
-      if (readyTitle) readyTitle.textContent = 'طلبك جاهز';
-      if (readySub) readySub.textContent = 'تفضل عالكاونتر — منستناك';
+      if (readyTitle) readyTitle.textContent = tr('ready_title');
+      if (readySub) readySub.textContent = tr('ready_sub');
       if (readyNumber) readyNumber.textContent = `#${card.dataset.displayNumber || ''}`;
-      document.title = '✓ طلبك جاهز — BalaWait';
+      document.title = tr('title_ready');
     }
 
     function showCollected() {
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-collected');
       if (readyCheck) readyCheck.textContent = '✓';
-      if (readyTitle) readyTitle.textContent = 'بالهناء والشفاء';
-      if (readySub) readySub.textContent = 'شكراً لزيارتك — قيّم تجربتك';
+      if (readyTitle) readyTitle.textContent = tr('collected_title');
+      if (readySub) readySub.textContent = tr('collected_sub');
       if (readyNumber) readyNumber.textContent = `#${card.dataset.displayNumber || ''}`;
-      document.title = 'قيّم تجربتك — BalaWait';
+      document.title = tr('title_rating');
       resetRatingPanel();
       if (ratingValue > 0) showRatingThanks(ratingValue, false);
     }
@@ -395,10 +454,10 @@
       card.classList.remove('is-ready', 'is-collected', 'is-cancelled');
       card.classList.add('is-cancelled');
       if (readyCheck) readyCheck.textContent = '!';
-      if (readyTitle) readyTitle.textContent = 'تم إلغاء الطلب';
-      if (readySub) readySub.textContent = 'احكي مع الموظف إذا في أي سؤال';
+      if (readyTitle) readyTitle.textContent = tr('cancelled_title');
+      if (readySub) readySub.textContent = tr('cancelled_sub');
       if (readyNumber) readyNumber.textContent = `#${card.dataset.displayNumber || ''}`;
-      document.title = 'تم إلغاء الطلب — BalaWait';
+      document.title = tr('title_cancelled');
     }
 
     function handleStatus(status) {

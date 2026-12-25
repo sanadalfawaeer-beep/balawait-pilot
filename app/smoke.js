@@ -192,6 +192,7 @@ async function getJson(pathname, headers = {}) {
     const lookupPage = await customer.request(`/s/${slug}`);
     const lookupHtml = await lookupPage.text();
     ok(lookupPage.status === 200 && lookupHtml.includes('تابع طلبك'), 'customer lookup page');
+    ok(lookupHtml.includes('class="lang-toggle"') && lookupHtml.includes(`/lang/en?next=${encodeURIComponent(`/s/${slug}`)}`), 'lookup page has English language toggle');
     ok(lookupHtml.includes(`/s/${slug}/manifest.webmanifest`), 'customer page links per-shop manifest');
 
     const manifest = await getJson(`/s/${slug}/manifest.webmanifest`);
@@ -200,7 +201,7 @@ async function getJson(pathname, headers = {}) {
     const lookup5 = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
     const lookup5Html = await lookup5.text();
     ok(lookup5.status === 200 && lookup5Html.includes('id="notifyStep"'), 'lookup renders notification confirmation screen');
-    ok(lookup5Html.includes('فعّل التنبيهات') && lookup5Html.includes('id="notifyBtn"') && lookup5Html.includes('id="skipNotifyBtn"'), 'notify screen asks to confirm notifications');
+    ok(lookup5Html.includes('فعّل التنبيهات') && lookup5Html.includes('id="notifyBtn"') && !lookup5Html.includes('skipNotifyBtn') && !lookup5Html.includes('بدون تنبيه'), 'notify screen asks to confirm notifications without a skip button');
     ok(lookup5Html.includes('id="orderStatus"') && lookup5Html.includes('statusMount'), 'notify screen embeds hidden status card');
     ok(!lookup5Html.includes('هذا طلبك؟') && !lookup5Html.includes('confirmForm'), 'old order-confirmation screen is gone');
 
@@ -336,6 +337,35 @@ async function getJson(pathname, headers = {}) {
 
     const lookup5After = await customer.request(`/s/${slug}`, { method: 'POST', form: { number: '5' } });
     ok(lookup5After.status === 302 && lookup5After.headers.get('location') === `/o/${order.token}`, 'collected number redirects to final status page');
+
+    /* ---------- English / Arabic switch ---------- */
+
+    const badNext = await fetch(`${BASE}/lang/en?next=//evil.example`, { redirect: 'manual' });
+    ok(badNext.status === 302 && badNext.headers.get('location') === '/', 'language switch blocks open redirects');
+
+    const english = new Client();
+    const switchEn = await english.request(`/lang/en?next=${encodeURIComponent(`/s/${slug}`)}`);
+    ok(switchEn.status === 302 && switchEn.headers.get('location') === `/s/${slug}`, 'language switch redirects back');
+    const enLookupHtml = await (await english.request(`/s/${slug}`)).text();
+    ok(enLookupHtml.includes('<html lang="en" dir="ltr">') && enLookupHtml.includes('Track your order') && enLookupHtml.includes('Smoke Burger'), 'English lookup page renders LTR with English shop name');
+    ok(enLookupHtml.includes(`/lang/ar?next=${encodeURIComponent(`/s/${slug}`)}`) && enLookupHtml.includes('العربية'), 'English lookup page offers Arabic toggle');
+
+    const enLookup = await english.request(`/s/${slug}`, { method: 'POST', form: { number: '7', lang: 'en' } });
+    const enNotifyHtml = await enLookup.text();
+    ok(enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Turn on notifications') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen renders without skip button');
+    const order7 = await store.lookupOrder(shop.id, today, 7);
+    ok(Boolean(order7), 'English lookup creates tracking order');
+    ok(enNotifyHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}?step=notify`)}`) && enNotifyHtml.includes('العربية'), 'notify screen language toggle keeps the order context');
+
+    const enNotifyAgain = await (await english.request(`/o/${order7.token}?step=notify`)).text();
+    ok(enNotifyAgain.includes('id="notifyStep"') && enNotifyAgain.includes('Turn on notifications'), 'reopening notify step keeps selected language');
+    const enStatusHtml = await (await english.request(`/o/${order7.token}`)).text();
+    ok(enStatusHtml.includes('<html lang="en" dir="ltr">') && enStatusHtml.includes('Estimated time') && enStatusHtml.includes('How was your experience?') && enStatusHtml.includes('Open the restaurant on Google Maps'), 'English status page renders');
+    ok(enStatusHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}`)}`), 'status page language toggle keeps the order token');
+
+    const switchAr = await english.request(`/lang/ar?next=${encodeURIComponent(`/s/${slug}`)}`);
+    const arLookupHtml = await (await english.request(`/s/${slug}`)).text();
+    ok(switchAr.status === 302 && arLookupHtml.includes('<html lang="ar" dir="rtl">') && arLookupHtml.includes('تابع طلبك') && arLookupHtml.includes('English'), 'switching back restores Arabic RTL');
 
     /* ---------- Per-shop customer theme (Holy Smash) ---------- */
 

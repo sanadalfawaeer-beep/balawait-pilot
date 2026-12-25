@@ -46,14 +46,6 @@ const fmtMinutes = (value) => {
   return n < 10 ? `${n.toFixed(1)} د` : `${Math.round(n)} د`;
 };
 
-const customerStatusLabel = (status) => ({
-  new: 'قيد التحضير',
-  preparing: 'قيد التحضير',
-  ready: 'جاهز',
-  collected: 'تم التسليم',
-  cancelled: 'ملغي'
-}[status] || status);
-
 const nextAction = (status) => ({
   new: { label: 'ابدأ التحضير', cls: 'btn--primary' },
   preparing: { label: 'جاهز', cls: 'btn--accent' },
@@ -146,10 +138,160 @@ const customerBrand = (shop) => {
 const poweredLine = (shop) =>
   themeOf(shop).key === 'holysmash' ? '<p class="powered">Powered by BalaWait</p>' : '';
 
-const layout = ({ title, body, scripts = true, manifest = '/manifest.webmanifest', theme = null }) => {
+/* ---------- Customer translations (Arabic + English) ---------- */
+
+const CUSTOMER_T = {
+  ar: {
+    switch_label: 'English',
+    switch_lang: 'en',
+    switch_aria: 'Switch to English',
+    title_lookup: 'تابع طلبك — {shop}',
+    lookup_h1: 'تابع طلبك',
+    lookup_sub: 'أدخل رقم الطلب اللي على الفاتورة أو الكوب.',
+    order_number: 'رقم الطلب',
+    track_btn: 'تابع طلبي',
+    no_app: 'بدون تطبيق · بدون حساب',
+    title_order: 'طلب #{number} — {shop}',
+    notify_h1: 'فعّل التنبيهات',
+    notify_lead: 'خلّينا ننبّهك أول ما طلب <strong>#{number}</strong> يجهز.',
+    notify_li1: 'بتطلعلك رسالة على الشاشة ولما تكون الصفحة مفتوحة بترن وتهتز.',
+    notify_li2: 'الوقت المتوقع للطلب بيظهرلك على طول بعد ما توافق.',
+    notify_li3: 'بدون تطبيق وبدون حساب.',
+    notify_btn: 'فعّل التنبيهات',
+    notify_hint: 'لازم تسمح بالإشعارات لما يطلب منك المتصفح.',
+    status_preparing: 'قيد التحضير',
+    status_ready: 'جاهز',
+    status_collected: 'تم التسليم',
+    status_cancelled: 'ملغي',
+    eta_label: 'الوقت المتوقع',
+    ready_around: 'جاهز حوالي {time}',
+    notify_default: 'أبقِ هذه الصفحة مفتوحة ليصلك التنبيه',
+    notify_enable: 'تفعيل التنبيهات',
+    ready_title: 'طلبك جاهز',
+    ready_sub: 'تفضل عالكاونتر — منستناك',
+    ready_show: 'أظهر هذه الشاشة عند الكاشير',
+    ready_rate_btn: 'استلمت طلبي — قيّم تجربتك',
+    cancelled_title: 'تم إلغاء الطلب',
+    cancelled_sub: 'احكي مع الموظف إذا في أي سؤال',
+    rating_title: 'كيف كانت تجربتك؟',
+    rating_sub: 'قيّم تجربتك في {shop} — رأيك يفرق.',
+    rating_hint_redirect: 'بعد التقييم رح نوديك على صفحة المحل على جوجل مابس',
+    rating_hint_none: 'شكراً لتقييمك',
+    rating_thanks: 'شكراً لتقييمك!',
+    rating_open_google: 'افتح صفحة المحل على جوجل مابس',
+    rating_aria: 'التقييم من 1 إلى 5',
+    rating_star_aria: '{n} من 5',
+    title_ready: 'طلبك جاهز — {shop}',
+    title_collected: 'قيّم تجربتك — {shop}',
+    title_cancelled: 'تم إلغاء الطلب — {shop}',
+    err_rate: 'محاولات كثيرة. جرّب بعد شوي.',
+    err_invalid: 'أدخل رقم طلب صحيح (1 – 9999).',
+    err_cancelled: 'هذا الطلب ملغي — احكي مع الموظف.',
+    err_server: 'صار خطأ. جرّب مرة ثانية.',
+    err_lookup: 'ما لقينا طلب بهذا الرقم اليوم. تأكد من الرقم أو اسأل الموظف.'
+  },
+  en: {
+    switch_label: 'العربية',
+    switch_lang: 'ar',
+    switch_aria: 'Switch to Arabic',
+    title_lookup: 'Track your order — {shop}',
+    lookup_h1: 'Track your order',
+    lookup_sub: 'Enter the order number printed on your receipt or cup.',
+    order_number: 'Order number',
+    track_btn: 'Track my order',
+    no_app: 'No app · No account',
+    title_order: 'Order #{number} — {shop}',
+    notify_h1: 'Turn on notifications',
+    notify_lead: 'Let us notify you as soon as order <strong>#{number}</strong> is ready.',
+    notify_li1: 'You will get a notification on screen, and while this page is open it will ring and vibrate.',
+    notify_li2: 'You will see the estimated time right after you confirm.',
+    notify_li3: 'No app, no account.',
+    notify_btn: 'Turn on notifications',
+    notify_hint: 'Allow notifications when your browser asks.',
+    status_preparing: 'Preparing',
+    status_ready: 'Ready',
+    status_collected: 'Picked up',
+    status_cancelled: 'Cancelled',
+    eta_label: 'Estimated time',
+    ready_around: 'Ready around {time}',
+    notify_default: 'Keep this page open to get your notification',
+    notify_enable: 'Turn on notifications',
+    ready_title: 'Your order is ready',
+    ready_sub: "Pick it up at the counter — we're waiting for you",
+    ready_show: 'Show this screen at the counter',
+    ready_rate_btn: 'I got my order — rate your visit',
+    cancelled_title: 'Order cancelled',
+    cancelled_sub: 'Please ask the staff if you have any questions',
+    rating_title: 'How was your experience?',
+    rating_sub: 'Rate your experience at {shop} — your feedback matters.',
+    rating_hint_redirect: "After you rate, we'll take you to the restaurant's Google Maps page.",
+    rating_hint_none: 'Thanks for your rating!',
+    rating_thanks: 'Thanks for your rating!',
+    rating_open_google: 'Open the restaurant on Google Maps',
+    rating_aria: 'Rating from 1 to 5',
+    rating_star_aria: '{n} of 5',
+    title_ready: 'Your order is ready — {shop}',
+    title_collected: 'Rate your visit — {shop}',
+    title_cancelled: 'Order cancelled — {shop}',
+    err_rate: 'Too many attempts. Please try again shortly.',
+    err_invalid: 'Enter a valid order number (1 – 9999).',
+    err_cancelled: 'This order was cancelled — please ask the staff.',
+    err_server: 'Something went wrong. Please try again.',
+    err_lookup: "We couldn't find an order with that number today. Check the number or ask the staff."
+  }
+};
+
+const normalizeLang = (lang) => (lang === 'en' ? 'en' : 'ar');
+
+const ct = (lang, key, vars = null) => {
+  const table = CUSTOMER_T[normalizeLang(lang)] || CUSTOMER_T.ar;
+  let text = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : key;
+  if (vars) {
+    Object.keys(vars).forEach((name) => {
+      text = text.replace(new RegExp(`\\{${name}\\}`, 'g'), String(vars[name]));
+    });
+  }
+  return text;
+};
+
+const shopName = (shop, lang) =>
+  normalizeLang(lang) === 'en' && shop.name_en ? shop.name_en : shop.name_ar;
+
+const etaCopy = (lang, eta) => {
+  const n = Number(eta);
+  if (normalizeLang(lang) === 'en') return n <= 0 ? 'under 1 min' : `~${n} min`;
+  if (n <= 0) return 'أقل من دقيقة';
+  if (n === 1) return '~دقيقة';
+  if (n === 2) return '~دقيقتان';
+  if (n <= 10) return `~${n} دقائق`;
+  return `~${n} دقيقة`;
+};
+
+const customerErrorMessage = (lang, code) => ct(lang, ({
+  rate: 'err_rate',
+  invalid: 'err_invalid',
+  cancelled: 'err_cancelled',
+  server: 'err_server',
+  lookup: 'err_lookup'
+}[code] || 'err_server'));
+
+const globeSvg = () => `
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+  </svg>`;
+
+const langToggle = (lang, next = '/') => {
+  const current = normalizeLang(lang);
+  const target = ct(current, 'switch_lang');
+  const safeNext = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  return `<a class="lang-toggle" href="/lang/${target}?next=${encodeURIComponent(safeNext)}" lang="${target}" hreflang="${target}" aria-label="${esc(ct(current, 'switch_aria'))}">${globeSvg()}<span>${esc(ct(current, 'switch_label'))}</span></a>`;
+};
+
+const layout = ({ title, body, scripts = true, manifest = '/manifest.webmanifest', theme = null, lang = 'ar' }) => {
   const t = theme || THEMES.balawait;
+  const l = normalizeLang(lang);
   return `<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="${l}" dir="${l === 'en' ? 'ltr' : 'rtl'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -180,127 +322,146 @@ const banner = (kind, text) =>
 
 /* ---------- Customer ---------- */
 
-const customerLookupPage = (shop, { error = null } = {}) => layout({
-  title: `تابع طلبك — ${shop.name_ar}`,
-  manifest: `/s/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
-  theme: themeOf(shop),
-  body: `
+const customerLookupPage = (shop, { error = null, lang = 'ar', next = '/' } = {}) => {
+  const l = normalizeLang(lang);
+  const name = esc(shopName(shop, l));
+  return layout({
+    title: ct(l, 'title_lookup', { shop: shopName(shop, l) }),
+    manifest: `/s/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
+    theme: themeOf(shop),
+    lang: l,
+    body: `
   <main class="customer-shell">
-    <section class="customer-card lookup-card">
-      ${customerBrand(shop)}
-      ${hsWave()}
-      <p class="shop-label">${esc(shop.name_ar)}</p>
-      <h1>تابع طلبك</h1>
-      <p class="muted">أدخل رقم الطلب اللي على الفاتورة أو الكوب.</p>
-      ${banner('error', error)}
-      <form method="post" action="/s/${esc(shop.slug)}" class="lookup-form">
-        <label for="number">رقم الطلب</label>
-        <input id="number" name="number" inputmode="numeric" pattern="[0-9]*"
-               required autofocus autocomplete="off" placeholder="12" maxlength="4">
-        <button class="btn btn--primary btn--block">تابع طلبي</button>
-      </form>
-      <p class="hint">بدون تطبيق · بدون حساب</p>
-      ${poweredLine(shop)}
-    </section>
+    <div class="customer-wrap">
+      <div class="customer-topbar">${langToggle(l, next)}</div>
+      <section class="customer-card lookup-card">
+        ${customerBrand(shop)}
+        ${hsWave()}
+        <p class="shop-label">${name}</p>
+        <h1>${ct(l, 'lookup_h1')}</h1>
+        <p class="muted">${ct(l, 'lookup_sub')}</p>
+        ${banner('error', error)}
+        <form method="post" action="/s/${esc(shop.slug)}" class="lookup-form">
+          <input type="hidden" name="lang" value="${l}">
+          <label for="number">${ct(l, 'order_number')}</label>
+          <input id="number" name="number" inputmode="numeric" pattern="[0-9]*"
+                 required autofocus autocomplete="off" placeholder="12" maxlength="4">
+          <button class="btn btn--primary btn--block">${ct(l, 'track_btn')}</button>
+        </form>
+        <p class="hint">${ct(l, 'no_app')}</p>
+        ${poweredLine(shop)}
+      </section>
+    </div>
   </main>`
-});
-
-const readyCopy = (order) => {
-  if (order.status === 'cancelled') {
-    return {
-      check: '!',
-      title: 'تم إلغاء الطلب',
-      sub: 'احكي مع الموظف إذا في أي سؤال'
-    };
-  }
-  return {
-    check: '✓',
-    title: 'طلبك جاهز',
-    sub: 'تفضل عالكاونتر — منستناك'
-  };
+  });
 };
 
-const statusCardSection = (shop, order) => {
+const customerStatusLabel = (status, lang = 'ar') => {
+  const key = status === 'ready' ? 'status_ready'
+    : status === 'collected' ? 'status_collected'
+      : status === 'cancelled' ? 'status_cancelled'
+        : 'status_preparing';
+  return ct(lang, key);
+};
+
+const readyCopy = (order, lang = 'ar') => {
+  if (order.status === 'cancelled') {
+    return { check: '!', title: ct(lang, 'cancelled_title'), sub: ct(lang, 'cancelled_sub') };
+  }
+  return { check: '✓', title: ct(lang, 'ready_title'), sub: ct(lang, 'ready_sub') };
+};
+
+const statusCardSection = (shop, order, lang = 'ar') => {
+  const l = normalizeLang(lang);
   const isReady = order.status === 'ready';
   const isCollected = order.status === 'collected';
   const isCancelled = order.status === 'cancelled';
-  const ready = readyCopy(order);
+  const ready = readyCopy(order, l);
   const reviewUrl = shop.google_review_url || '';
+  const name = esc(shopName(shop, l));
+  const number = Number(order.display_number);
+  const eta = Number(order.eta_min);
   return `
     <section class="status-card ${isReady ? 'is-ready' : ''} ${isCollected ? 'is-collected' : ''} ${isCancelled ? 'is-cancelled' : ''}"
              id="orderStatus"
              data-token="${esc(order.token)}"
              data-status="${esc(order.status)}"
-             data-display-number="${Number(order.display_number)}"
-             data-eta-min="${Number(order.eta_min)}"
+             data-display-number="${number}"
+             data-eta-min="${eta}"
              data-created="${esc(order.created_at)}"
              data-ready-at="${esc(readyAtIso(order))}"
              data-rating="${order.rating ? Number(order.rating) : 0}"
              data-review-url="${esc(reviewUrl)}"
-             data-shop-name="${esc(shop.name_ar)}">
+             data-shop-name="${name}">
       <div class="status-head">
         ${customerBrand(shop)}
-        <span class="shop-chip">${esc(shop.name_ar)}</span>
+        <span class="shop-chip">${name}</span>
       </div>
       ${hsWave()}
 
       <div id="activePanel" class="active-panel">
-        <div class="order-number">#${Number(order.display_number)}</div>
-        <div class="status-label" data-status-label>${customerStatusLabel(order.status)}</div>
+        <div class="order-number">#${number}</div>
+        <div class="status-label" data-status-label>${customerStatusLabel(order.status, l)}</div>
         <div class="eta-box eta-box--primary">
-          <span class="eta-label">الوقت المتوقع</span>
-          <strong class="eta-value" data-eta-value>~${Number(order.eta_min)} دقائق</strong>
-          <span class="eta-hint" data-ready-by>جاهز حوالي ${readyBy(order)}</span>
+          <span class="eta-label">${ct(l, 'eta_label')}</span>
+          <strong class="eta-value" data-eta-value>${etaCopy(l, eta)}</strong>
+          <span class="eta-hint" data-ready-by>${ct(l, 'ready_around', { time: readyBy(order) })}</span>
         </div>
-        <div class="notify-state" id="notifyState">أبقِ هذه الصفحة مفتوحة ليصلك التنبيه</div>
-        <button type="button" class="btn btn--secondary btn--block hidden" id="enableNotifyBtn">تفعيل التنبيهات</button>
-        <p class="hint">بدون تطبيق · بدون حساب</p>
+        <div class="notify-state" id="notifyState">${ct(l, 'notify_default')}</div>
+        <button type="button" class="btn btn--secondary btn--block hidden" id="enableNotifyBtn">${ct(l, 'notify_enable')}</button>
+        <p class="hint">${ct(l, 'no_app')}</p>
       </div>
 
       <div id="readyPanel" class="ready-panel">
         <div class="ready-check">${ready.check}</div>
         <h2 id="readyTitle">${ready.title}</h2>
-        <div class="ready-number">#${Number(order.display_number)}</div>
+        <div class="ready-number">#${number}</div>
         <p id="readySub">${ready.sub}</p>
         ${isCancelled ? '' : `
-          <p class="hint">أظهر هذه الشاشة عند الكاشير</p>
-          <button type="button" class="btn btn--secondary btn--block ready-rate-btn" id="collectedBtn">استلمت طلبي — قيّم تجربتك</button>`}
+          <p class="hint">${ct(l, 'ready_show')}</p>
+          <button type="button" class="btn btn--secondary btn--block ready-rate-btn" id="collectedBtn">${ct(l, 'ready_rate_btn')}</button>`}
       </div>
 
       <div id="ratingPanel" class="rating-panel">
         <div class="rating-badge" aria-hidden="true">★</div>
-        <h2 id="ratingTitle">كيف كانت تجربتك؟</h2>
-        <p id="ratingSub">قيّم تجربتك في ${esc(shop.name_ar)} — رأيك يفرق.</p>
-        <div class="stars" id="stars" role="group" aria-label="التقييم من 1 إلى 5">
+        <h2 id="ratingTitle">${ct(l, 'rating_title')}</h2>
+        <p id="ratingSub">${esc(ct(l, 'rating_sub', { shop: shopName(shop, l) }))}</p>
+        <div class="stars" id="stars" role="group" aria-label="${esc(ct(l, 'rating_aria'))}">
           ${[1, 2, 3, 4, 5].map((n) => `
-            <button type="button" class="star" data-rating="${n}" aria-label="${n} من 5">★</button>`).join('')}
+            <button type="button" class="star" data-rating="${n}" aria-label="${esc(ct(l, 'rating_star_aria', { n }))}">★</button>`).join('')}
         </div>
-        <p class="rating-thanks hidden" id="ratingThanks">شكراً لتقييمك!</p>
-        <p class="hint" id="ratingHint">${reviewUrl ? 'بعد التقييم رح نوديك على صفحة المحل على جوجل' : ''}</p>
-        ${reviewUrl ? `<a class="btn btn--secondary btn--block hidden" id="reviewLink" href="${esc(reviewUrl)}" target="_blank" rel="noopener">افتح صفحة جوجل</a>` : ''}
+        <p class="rating-thanks hidden" id="ratingThanks">${ct(l, 'rating_thanks')}</p>
+        <p class="hint" id="ratingHint">${reviewUrl ? ct(l, 'rating_hint_redirect') : ''}</p>
+        ${reviewUrl ? `<a class="btn btn--secondary btn--block hidden" id="reviewLink" href="${esc(reviewUrl)}" target="_blank" rel="noopener">${ct(l, 'rating_open_google')}</a>` : ''}
       </div>
       ${poweredLine(shop)}
     </section>`;
 };
 
-const customerStatusPage = (shop, order) => {
+const customerStatusPage = (shop, order, { lang = 'ar', next = '/' } = {}) => {
+  const l = normalizeLang(lang);
   const isReady = order.status === 'ready' || order.status === 'collected';
   const isCollected = order.status === 'collected';
   const isCancelled = order.status === 'cancelled';
+  const name = shopName(shop, l);
   const pageTitle = isCancelled
-    ? `تم إلغاء الطلب — ${shop.name_ar}`
+    ? ct(l, 'title_cancelled', { shop: name })
     : isCollected
-      ? `قيّم تجربتك — ${shop.name_ar}`
+      ? ct(l, 'title_collected', { shop: name })
       : isReady
-        ? `طلبك جاهز — ${shop.name_ar}`
-        : `طلبك #${order.display_number} — ${shop.name_ar}`;
+        ? ct(l, 'title_ready', { shop: name })
+        : ct(l, 'title_order', { number: Number(order.display_number), shop: name });
   return layout({
     title: pageTitle,
     manifest: `/s/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
     theme: themeOf(shop),
+    lang: l,
     body: `
   <main class="customer-shell">
-    ${statusCardSection(shop, order)}
+    <div class="customer-wrap">
+      <div class="customer-topbar">${langToggle(l, next)}</div>
+      ${statusCardSection(shop, order, l)}
+    </div>
   </main>`
   });
 };
@@ -311,41 +472,48 @@ const bellSvg = () => `
     <path d="M10 21h4"/>
   </svg>`;
 
-const customerNotifyPage = (shop, order) => layout({
-  title: `طلب #${Number(order.display_number)} — ${shop.name_ar}`,
-  manifest: `/s/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
-  theme: themeOf(shop),
-  body: `
+const customerNotifyPage = (shop, order, { lang = 'ar', next = '/' } = {}) => {
+  const l = normalizeLang(lang);
+  const name = esc(shopName(shop, l));
+  const number = Number(order.display_number);
+  return layout({
+    title: ct(l, 'title_order', { number, shop: shopName(shop, l) }),
+    manifest: `/s/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
+    theme: themeOf(shop),
+    lang: l,
+    body: `
   <main class="customer-shell">
-    <section class="status-card notify-card" id="notifyStep" data-token="${esc(order.token)}">
-      <div class="status-head">
-        ${customerBrand(shop)}
-        <span class="shop-chip">${esc(shop.name_ar)}</span>
+    <div class="customer-wrap">
+      <div class="customer-topbar">${langToggle(l, next)}</div>
+      <section class="status-card notify-card" id="notifyStep" data-token="${esc(order.token)}">
+        <div class="status-head">
+          ${customerBrand(shop)}
+          <span class="shop-chip">${name}</span>
+        </div>
+        ${hsWave()}
+
+        <div class="notify-badge">${bellSvg()}</div>
+        <h1 class="notify-title">${ct(l, 'notify_h1')}</h1>
+        <p class="notify-lead">${ct(l, 'notify_lead', { number })}</p>
+
+        <ul class="notify-list">
+          <li>${ct(l, 'notify_li1')}</li>
+          <li>${ct(l, 'notify_li2')}</li>
+          <li>${ct(l, 'notify_li3')}</li>
+        </ul>
+
+        <a class="btn btn--primary btn--block btn--confirm" id="notifyBtn" href="/o/${esc(order.token)}">${ct(l, 'notify_btn')}</a>
+        <p class="hint">${ct(l, 'notify_hint')}</p>
+        ${poweredLine(shop)}
+      </section>
+
+      <div id="statusMount" class="hidden">
+        ${statusCardSection(shop, order, l)}
       </div>
-      ${hsWave()}
-
-      <div class="notify-badge">${bellSvg()}</div>
-      <h1 class="notify-title">فعّل التنبيهات</h1>
-      <p class="notify-lead">خلّينا ننبّهك أول ما طلب <strong>#${Number(order.display_number)}</strong> يجهز.</p>
-
-      <ul class="notify-list">
-        <li>بتطلعلك رسالة على الشاشة ولما تكون الصفحة مفتوحة بترن وتهتز.</li>
-        <li>الوقت المتوقع للطلب بيظهرلك على طول بعد ما توافق.</li>
-        <li>بدون تطبيق وبدون حساب.</li>
-      </ul>
-
-      <a class="btn btn--primary btn--block btn--confirm" id="notifyBtn" href="/o/${esc(order.token)}">فعّل التنبيهات</a>
-      <p class="notify-error hidden" id="notifyError" role="alert"></p>
-      <a class="btn btn--secondary btn--block" id="skipNotifyBtn" href="/o/${esc(order.token)}">مش الآن — كمّل بدون تنبيه</a>
-      <p class="hint">تقدر ترجع تفعّل التنبيهات بأي وقت من صفحة الطلب.</p>
-      ${poweredLine(shop)}
-    </section>
-
-    <div id="statusMount" class="hidden">
-      ${statusCardSection(shop, order)}
     </div>
   </main>`
-});
+  });
+};
 
 /* ---------- Staff ---------- */
 
@@ -750,6 +918,8 @@ module.exports = {
   elapsed,
   fmtMinutes,
   customerStatusLabel,
+  normalizeLang,
+  customerErrorMessage,
   markSvg,
   THEMES,
   themeOf,
