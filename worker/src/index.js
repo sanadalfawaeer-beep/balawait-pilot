@@ -213,7 +213,9 @@ function qrSvgFor(c, shop) {
     join: true,
     pretty: false,
     xmlDeclaration: false,
-    container: 'svg'
+    // svg-viewbox is required for inline SVG (the /stand page scales it with CSS); without a
+    // viewBox the 600px QR was clipped to the 52mm box and wasn't scannable.
+    container: 'svg-viewbox'
   });
   return qr.svg();
 }

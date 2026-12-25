@@ -247,9 +247,9 @@ async function follow(client, response, max = 4) {
       join: true,
       pretty: false,
       xmlDeclaration: false,
-      container: 'svg'
+      container: 'svg-viewbox'
     }).svg();
-    ok(stand.status === 200 && standHtml.includes(expectedQr) && standHtml.includes('مطعم اختبار'), 'stand page renders QR SVG encoding the shop URL');
+    ok(stand.status === 200 && standHtml.includes(expectedQr) && standHtml.includes('مطعم اختبار') && standHtml.includes('viewBox="0 0 600 600"'), 'stand page renders scalable QR SVG (viewBox) encoding the shop URL');
 
     const duplicate = await admin.request('/admin/shops', {
       method: 'POST',

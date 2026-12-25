@@ -961,8 +961,8 @@ const ADMIN_T = {
   log_orders_count: { ar: '{n} طلب', en: '{n} orders' },
   sec_password: { ar: 'كلمة مرور الإدارة', en: 'Admin password' },
   password_hint: {
-    ar: 'بدّل كلمة المرور الافتراضية. لازم تكون 8 أحرف على الأقل.',
-    en: 'Change the default admin password. Use at least 8 characters.'
+    ar: 'بدّل كلمة مرور لوحة الإدارة (/admin). هذا مش رمز الموظفين — لتغيير رمز الموظفين افتح «تعديل» على المحل وعدّل خانة Staff PIN. لازم تكون 8 أحرف على الأقل.',
+    en: 'Changes the password for this admin panel (/admin). This is not the shop’s staff PIN — to change that, open Edit on the shop and change the Staff PIN field. Use at least 8 characters.'
   },
   current_password: { ar: 'كلمة المرور الحالية', en: 'Current password' },
   new_password: { ar: 'كلمة المرور الجديدة', en: 'New password' },

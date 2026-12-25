@@ -1159,6 +1159,9 @@
   }
 
   function initElapsedTicker() {
+    // Purely client-side: updates the timer labels every second locally. Zero network requests,
+    // zero Worker/D1 usage; skipped on pages without timers (e.g. admin).
+    if (!document.querySelector('[data-elapsed]')) return;
     function tick() {
       document.querySelectorAll('[data-elapsed]').forEach((el) => {
         const iso = el.getAttribute('data-elapsed');

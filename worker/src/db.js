@@ -109,7 +109,8 @@ const isExistsError = (error) =>
 
 /* ---------- Shops (short per-isolate cache to cut reads) ---------- */
 
-const SHOP_CACHE_TTL_MS = 30 * 1000;
+// Short cache so admin edits (PIN, ETA, Google link, theme) reach other isolates quickly.
+const SHOP_CACHE_TTL_MS = 5 * 1000;
 const shopCache = new Map();
 
 function cacheShop(shop) {
