@@ -10,16 +10,22 @@ No order summary, no seller order creation, no POS replacement.
 
 ---
 
-## Live HTTPS
+## Live HTTPS — Netlify
 
-**https://balawait.onrender.com** — Render web service connected to the public GitHub repo `sanadalfawaeer-beep/balawait-pilot`; redeploy on push (or `render deploys create srv-dcmq285g1s2s73aelqr0`).
+**https://dorakqr.netlify.app** — Netlify project **`dorakqr`** (site ID `9732a917-542d-40e9-b5ad-792ccf0b2806`, new Netlify account) serving static assets from the CDN and all dynamic routes through one function (`app/netlify/functions/api.js`, wrapped with `serverless-http`).
 
-- Customer (Holy Smash): https://balawait.onrender.com/s/holy-smash
-- Staff chooser: https://balawait.onrender.com/staff → pick **هولي سماش برجر** (PIN `1234`)
-- Admin: https://balawait.onrender.com/admin (`ADMIN_PASSWORD` set in Render env)
-- Stand: https://balawait.onrender.com/stand/holy-smash
+- Customer (Holy Smash): https://dorakqr.netlify.app/s/holy-smash
+- Staff chooser: https://dorakqr.netlify.app/staff → pick **هولي سماش برجر** (PIN `1234`)
+- Admin: https://dorakqr.netlify.app/admin (`ADMIN_PASSWORD` set in Netlify env)
+- Deploy: `npx netlify-cli@latest deploy --build --prod --skip-functions-cache`
+- Site env (production, set via CLI): `FIREBASE_SERVICE_ACCOUNT` (secret JSON), `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL=https://dorakqr.com`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `NODE_ENV=production`.
+- `web-push` is pinned to **3.6.7** (CommonJS) because Netlify Functions' Node runtime cannot `require()` the ESM-only 4.x package.
+- `netlify.toml` uses repo-root-relative paths: `publish = "app/public"`, `functions = "app/netlify/functions"`, `command = "npm install --prefix app"`, and redirects `/*` → `/.netlify/functions/api/:splat` (static files win before the redirect).
+- The old Render service `srv-dcmq285g1s2s73aelqr0` has been deleted.
 
-**Database:** **Google Firestore** (Firebase/GCP project `balawait-pilot`, region `eur3`, Native mode). All data — shops, orders, daily counters, push subscriptions, VAPID settings — persists in Firestore across Render restarts, sleeps and deploys. Render remains on the free plan; it may sleep after inactivity, so the first request can take a few seconds. `dorakqr.com` stays on Netlify untouched for now.
+**Custom domain `dorakqr.com` — pending release:** the domain is still registered to the old Netlify account (site `48368a83-70ae-47c3-8b21-729d5833b61d`) and its DNS still uses old Netlify nameservers (`dns1-4.p08.nsone.net`), so the new account cannot claim it (`custom_domain is owned by another account`). Once the old account removes the domain (or Netlify support releases it after TXT ownership verification), attach it to the new `dorakqr` site and point Namecheap DNS at Netlify. The old static DorakQR landing page is on that old account and is not touched by the new deployment.
+
+**Database:** **Google Firestore** (Firebase/GCP project `balawait-pilot`, region `eur3`, Native mode). All data — shops, orders, daily counters, push subscriptions, VAPID settings — persists in Firestore across function cold starts and deploys. Spark free-tier limits (50k reads / 20k writes per day) apply; see *Firestore read/write optimizations* below. Enable Blaze billing for production reliability — at one-café volume the bill is typically $0–1/month.
 
 ## Run it locally
 
@@ -44,7 +50,7 @@ Open `http://localhost:3000`. For the Firestore emulator instead of production d
 | `/s/rabieh` · `/staff/rabieh` | Demo café (PIN `1234`) with 3 sample orders |
 | `/admin` | Admin — create/edit shops, PIN, ETA, Google review URL; default password `balawait-admin` |
 | `/o/{token}` | Customer ETA / ready / rating page |
-| `/api/staff/{slug}/board` | Live board fragments (4 s polling while visible, immediate on focus, staff session) |
+| `/api/staff/{slug}/board` | Live board fragments (4 s polling while visible, `?since=version` returns lightweight `unchanged` unless orders changed, immediate on focus, staff session) |
 | `/api/orders/{token}` · `/api/orders/{token}/rate` | Customer status JSON · save rating, return Google URL |
 | `/api/push/key` · `/api/push/subscribe` · `/sw.js` | Web Push key, subscription storage, service worker |
 | `/staff/{slug}/manifest.webmanifest` · `/s/{slug}/manifest.webmanifest` | Per-shop PWA manifests |
@@ -141,7 +147,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 ## Before the pilot
 
 1. Replace the temporary **PIN** for `holy-smash` in `/admin`; confirm the Arabic/English brand names, the ETA, and that the Google link opens the restaurant's Google Maps place page directly (currently the canonical place URL `https://www.google.com/maps/place/Holy+smash+burger/@31.9738477,35.8410213,17z/...` — swap in a Google Business Profile review link `https://g.page/r/.../review` from the manager if he prefers).
-2. Render is live at `https://balawait.onrender.com` with `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID=balawait-pilot`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD` in its environment. If the domain changes, update `PUBLIC_BASE_URL` and redeploy.
+2. Netlify site `dorakqr` is live at `https://dorakqr.netlify.app` with the production env vars listed above. After `dorakqr.com` is released from the old Netlify account: add it as the custom domain on the new site, point Namecheap DNS to Netlify, and verify HTTPS at `https://dorakqr.com`. After DNS moves, push subscriptions from the old Render origin do not carry over (new origin needs new subscriptions).
 3. Test on the manager's iPad (Safari → Add to Home Screen) and on customer phones (Android + iPhone).
 4. Get the **POS name/vendor** (no replacement — only for order-number validation and real ETA later) and ask whether he knows Smart Pager at 99Grill.
 5. Confirm the final logo/brand colours (the current theme already uses the official Holy Smash red/cream/logo).
@@ -155,6 +161,12 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - In-page sound + vibration require the order page to stay open (screen wake lock is held while visible). If the page is closed/backgrounded, only Web Push can deliver the ready alert (Android Chrome, desktop, iPhone Home Screen web app).
 - iPhone Safari tabs cannot receive background Web Push and iOS Safari has no vibration API — sound + full-screen alert work while the page is open. Background notifications on iPhone require adding the page to the Home Screen (iOS 16.4+), but the customer UI no longer shows an install tip. In-app browsers (WhatsApp/Instagram) and non-HTTPS links show a short tip; sound still works while the page is open.
 - One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.
-- Firestore is on the free Spark tier; Firestore security rules are not used because all access is server-side via the service account.
-- Render free web service sleeps after inactivity; first request after sleep is slower.
-- Keep `firebase-service-account.json` secret; it is gitignored and only stored in Render's env (`FIREBASE_SERVICE_ACCOUNT`).
+- Firestore is on the free Spark tier; when its daily quota is exhausted, functions return `500` with `RESOURCE_EXHAUSTED: Quota exceeded` until midnight Pacific Time. Firestore security rules are not used because all access is server-side via the service account. For production, upgrading the project to Blaze is recommended.
+
+## Firestore read/write optimizations (kept under Spark limits)
+
+- **Shop cache:** `getShopById` caches each shop for 30 s per function instance (`SHOP_CACHE_TTL_MS`, set to `0` in smoke tests to avoid cross-process staleness); admin edits invalidate/refresh it.
+- **Versioned staff board polling:** every order mutation bumps `board_version` in the day's `daily_stats` doc. `/api/staff/{slug}/board?since=N` reads only that counter doc and returns `{unchanged:true}` when nothing changed; today's orders are re-read only when the version differs. Stats are computed from the same orders query (no duplicate query). The staff page embeds `data-board-version` so even the first poll is cheap.
+- **Throttled presence writes:** customer status polling only updates `last_seen_at` when it is older than 30 s (and reuses the order already read instead of querying by token again).
+- **No secret in the function bundle:** `db.js` reads credentials only from `FIREBASE_SERVICE_ACCOUNT` or `GOOGLE_APPLICATION_CREDENTIALS`; Netlify's bundler no longer traces `firebase-service-account.json` into `api.zip`.
+- Keep `firebase-service-account.json` secret; it is gitignored, stays only on this PC, and is stored in Netlify's env as `FIREBASE_SERVICE_ACCOUNT`.
