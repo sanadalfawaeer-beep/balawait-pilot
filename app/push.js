@@ -73,6 +73,22 @@ function buildPayload(order, shop, kind) {
   });
 }
 
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label || 'timeout')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 async function deliver(order, payload) {
   const subscriptions = await listPushSubscriptions(order.id);
   const summary = { total: subscriptions.length, sent: 0, failed: 0 };
@@ -93,7 +109,12 @@ async function deliver(order, payload) {
         keys: { p256dh: row.p256dh, auth: row.auth }
       };
       try {
-        await webpush.sendNotification(subscription, payload, { TTL: 900, urgency: 'high' });
+        // Never let a slow/unreachable push service hold a subscribe or staff action request open.
+        await withTimeout(
+          webpush.sendNotification(subscription, payload, { TTL: 900, urgency: 'high' }),
+          6000,
+          'push send timeout'
+        );
         summary.sent += 1;
       } catch (error) {
         summary.failed += 1;

@@ -308,9 +308,8 @@
     }
   }
 
-  async function requestNotifications(token) {
-    // Start audio unlock synchronously inside the tap; do not await before asking permission.
-    // The immediate test chime + vibration confirms sound alerts are now allowed.
+  function primeAlerts() {
+    // Must run synchronously inside the tap: unlock audio, play the test ring and vibrate.
     const ctx = makeAudioContext();
     if (ctx) {
       configureAudioSession();
@@ -322,75 +321,71 @@
       } catch {}
     }
     vibrate([140, 80, 140]);
+    return ctx;
+  }
 
+  async function setupPush(token) {
+    // Background-only: the customer is already on the ETA screen with sound enabled.
     const env = detectPushEnv();
-    let pushSubscribed = false;
-    let reason = env.reason;
+    if (env.reason) return { pushSubscribed: false, reason: env.reason };
 
-    if (!reason) {
-      try {
-        let permission = Notification.permission;
-        if (permission === 'default') permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          reason = permission === 'denied' ? 'denied' : 'dismissed';
-        } else {
-          const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-          await navigator.serviceWorker.ready;
-          const keyRes = await fetch('/api/push/key', { cache: 'no-store' });
-          if (!keyRes.ok) throw new Error(`push key HTTP ${keyRes.status}`);
-          const keyJson = await keyRes.json();
-          if (!keyJson || !keyJson.publicKey) throw new Error('push key missing');
-          const serverKey = urlBase64ToUint8Array(keyJson.publicKey);
-
-          let subscription = await registration.pushManager.getSubscription();
-          if (subscription) {
-            const currentKey = subscription.options && subscription.options.applicationServerKey;
-            const sameKey = currentKey && sameKeyBytes(new Uint8Array(currentKey), serverKey);
-            if (!sameKey) {
-              try {
-                await subscription.unsubscribe();
-              } catch {}
-              subscription = null;
-            }
-          }
-          if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: serverKey
-            });
-          }
-
-          const json = typeof subscription.toJSON === 'function' ? subscription.toJSON() : null;
-          let keys = json && json.keys && json.keys.p256dh && json.keys.auth ? json.keys : null;
-          if (!keys) {
-            keys = {
-              p256dh: bufferToBase64Url(subscription.getKey('p256dh')),
-              auth: bufferToBase64Url(subscription.getKey('auth'))
-            };
-          }
-
-          const saveRes = await fetch('/api/push/subscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, subscription: { endpoint: subscription.endpoint, keys }, test: true })
-          });
-          const saveJson = await saveRes.json().catch(() => null);
-          if (saveRes.ok && saveJson && saveJson.ok && saveJson.testSent !== false) {
-            pushSubscribed = true;
-            reason = null;
-          } else {
-            reason = 'push-failed';
-          }
-        }
-      } catch (error) {
-        console.warn('notifications setup failed', error);
-        reason = 'push-failed';
+    try {
+      // Called synchronously before the first await, so the notification prompt keeps the tap gesture.
+      let permission = Notification.permission;
+      if (permission === 'default') permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        return { pushSubscribed: false, reason: permission === 'denied' ? 'denied' : 'dismissed' };
       }
-    }
 
-    const mode = pushSubscribed ? 'push' : (ctx ? 'inpage' : 'none');
-    storageSet('bw_notify', mode);
-    return { mode, audioCtx: ctx, pushSubscribed, reason };
+      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      const keyRes = await fetch('/api/push/key', { cache: 'no-store' });
+      if (!keyRes.ok) throw new Error(`push key HTTP ${keyRes.status}`);
+      const keyJson = await keyRes.json();
+      if (!keyJson || !keyJson.publicKey) throw new Error('push key missing');
+      const serverKey = urlBase64ToUint8Array(keyJson.publicKey);
+
+      let subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        const currentKey = subscription.options && subscription.options.applicationServerKey;
+        const sameKey = currentKey && sameKeyBytes(new Uint8Array(currentKey), serverKey);
+        if (!sameKey) {
+          try {
+            await subscription.unsubscribe();
+          } catch {}
+          subscription = null;
+        }
+      }
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: serverKey
+        });
+      }
+
+      const json = typeof subscription.toJSON === 'function' ? subscription.toJSON() : null;
+      let keys = json && json.keys && json.keys.p256dh && json.keys.auth ? json.keys : null;
+      if (!keys) {
+        keys = {
+          p256dh: bufferToBase64Url(subscription.getKey('p256dh')),
+          auth: bufferToBase64Url(subscription.getKey('auth'))
+        };
+      }
+
+      const saveRes = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, subscription: { endpoint: subscription.endpoint, keys }, test: true })
+      });
+      const saveJson = await saveRes.json().catch(() => null);
+      if (saveRes.ok && saveJson && saveJson.ok && saveJson.testSent !== false) {
+        return { pushSubscribed: true, reason: null };
+      }
+      return { pushSubscribed: false, reason: 'push-failed' };
+    } catch (error) {
+      console.warn('notifications setup failed', error);
+      return { pushSubscribed: false, reason: 'push-failed' };
+    }
   }
 
   /* ---------- Notify-confirmation step ---------- */
@@ -415,7 +410,7 @@
       try {
         history.replaceState({}, '', `/o/${encodeURIComponent(token)}`);
       } catch {}
-      initCustomerStatus(card, {
+      return initCustomerStatus(card, {
         token,
         audioCtx: result.audioCtx || null,
         soundEnabled: Boolean(result.audioCtx) || Boolean(result.pushSubscribed),
@@ -426,22 +421,37 @@
 
     if (notifyBtn) {
       notifyBtn.disabled = false;
-      notifyBtn.addEventListener('click', async (event) => {
+      notifyBtn.addEventListener('click', (event) => {
         event.preventDefault();
         if (busy) return;
         busy = true;
         notifyBtn.disabled = true;
         notifyBtn.textContent = tr('enabling');
         notifyBtn.classList.add('is-loading');
+
+        // 1) Unlock sound + vibrate + show the ETA screen immediately. Never wait for push setup.
+        const ctx = primeAlerts();
+        const audioOn = Boolean(ctx);
+        if (audioOn) storageSet('bw_sound', '1');
+        let controller = null;
         try {
-          const result = await requestNotifications(token);
-          if (result.audioCtx) {
-            storageSet('bw_sound', '1');
-          }
-          go(result);
+          controller = go({
+            audioCtx: ctx,
+            soundEnabled: audioOn,
+            notifyMode: audioOn ? 'inpage' : 'none',
+            notifyReason: env.reason || null
+          });
         } catch (error) {
           console.warn(error);
-          go({ mode: 'none', audioCtx: null, pushSubscribed: false, reason: 'push-failed' });
+        }
+
+        // 2) Try browser notifications / Web Push in the background; upgrade the status when it finishes.
+        if (!env.reason) {
+          setupPush(token).then((result) => {
+            if (controller && typeof controller.applyPushResult === 'function') {
+              controller.applyPushResult(result);
+            }
+          });
         }
       });
     }
@@ -597,31 +607,41 @@
       showTip(notifyTip, notifyMode === 'push' ? null : notifyReason);
     }
 
+    function applyPushResult(result) {
+      if (!result) return;
+      if (result.pushSubscribed) {
+        notifyMode = 'push';
+        notifyReason = null;
+        storageSet('bw_notify', 'push');
+      } else {
+        if (notifyMode !== 'push') notifyMode = soundEnabled ? 'inpage' : 'none';
+        notifyReason = result.reason || notifyReason || null;
+        storageSet('bw_notify', notifyMode);
+      }
+      updateNotifyState();
+    }
+
     if (enableNotifyBtn) {
-      enableNotifyBtn.addEventListener('click', async () => {
+      enableNotifyBtn.addEventListener('click', () => {
         if (needsSoundUnlock) {
           unlockAudioNow();
           updateNotifyState();
           return;
         }
-        enableNotifyBtn.disabled = true;
-        const previous = enableNotifyBtn.textContent;
-        enableNotifyBtn.textContent = tr('enabling');
-        try {
-          const result = await requestNotifications(token);
-          notifyMode = result.mode;
-          notifyReason = result.reason || null;
-          if (result.audioCtx) {
-            audioCtx = result.audioCtx;
-            soundEnabled = true;
-            audioUnlocked = true;
-            needsSoundUnlock = false;
-            storageSet('bw_sound', '1');
-          }
-          updateNotifyState();
-        } finally {
-          enableNotifyBtn.disabled = false;
-          enableNotifyBtn.textContent = needsSoundUnlock ? tr('notify_unlock') : enableLabel;
+        // Enable sound immediately; push setup runs in the background and upgrades the status.
+        const ctx = unlockAudioNow();
+        const clickEnv = detectPushEnv();
+        if (ctx) {
+          notifyMode = 'inpage';
+          notifyReason = clickEnv.reason || null;
+          storageSet('bw_notify', 'inpage');
+        } else {
+          notifyReason = clickEnv.reason || null;
+        }
+        updateNotifyState();
+        enableNotifyBtn.textContent = needsSoundUnlock ? tr('notify_unlock') : enableLabel;
+        if (!clickEnv.reason) {
+          setupPush(token).then(applyPushResult);
         }
       });
     }
@@ -859,6 +879,7 @@
     wakeLock();
     poll();
     void etaTimer;
+    return { applyPushResult };
   }
 
   /* ---------- Staff board (iPad / iPhone) ---------- */

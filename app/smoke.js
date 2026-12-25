@@ -291,7 +291,7 @@ async function follow(client, response, max = 4) {
     const swText = await sw.text();
     ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification') && swText.includes('data.icon') && swText.includes('vibrate'), 'service worker served with icon and vibration options');
     const appJsText = await (await fetch(`${BASE}/app.js`)).text();
-    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية') && appJsText.includes('STAFF_POLL_VISIBLE_MS = 4000') && appJsText.includes('CUSTOMER_POLL_VISIBLE_MS = 5000') && appJsText.includes('eta_overdue') && appJsText.includes('ready_around'), 'client alerts use the boosted chime, no Home Screen tip, faster polling, and overdue ETA copy');
+    ok(appJsText.includes('createLoudBus') && appJsText.includes('playCustomerChime') && appJsText.includes('primeAlerts') && appJsText.includes('setupPush') && appJsText.includes('applyPushResult') && !appJsText.includes('requestNotifications') && !appJsText.includes('Home Screen') && !appJsText.includes('الشاشة الرئيسية') && appJsText.includes('STAFF_POLL_VISIBLE_MS = 4000') && appJsText.includes('CUSTOMER_POLL_VISIBLE_MS = 5000') && appJsText.includes('eta_overdue') && appJsText.includes('ready_around'), 'client alerts use the boosted chime, non-blocking push setup, no Home Screen tip, faster polling, and overdue ETA copy');
 
     /* ---------- Invalid lookup numbers ---------- */
 
