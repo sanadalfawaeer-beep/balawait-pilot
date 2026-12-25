@@ -3,3 +3,4 @@ firebase-service-account.json
 *.local
 .env
 .netlify/
+backup/
