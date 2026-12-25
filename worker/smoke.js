@@ -109,6 +109,12 @@ async function follow(client, response, max = 4) {
     const pilot = await (await fetch(`${BASE}/s/holy-smash`)).text();
     ok(pilot.includes('theme-holysmash') && pilot.includes('/brands/holy-smash/logo-red.png') && pilot.includes('class="lang-toggle"'), 'pilot Holy Smash customer page seeded and themed');
     ok(pilot.includes('Powered by DorakQR') && !pilot.includes('BalaWait'), 'customer footer uses DorakQR brand');
+    const pilotStand = await (await fetch(`${BASE}/stand/holy-smash`)).text();
+    ok(
+      pilotStand.includes('/brands/holy-smash/logo-white.png') && pilotStand.includes('#9D2235') &&
+      pilotStand.includes('viewBox="0 0 600 600"') && pilotStand.includes('Powered by DorakQR'),
+      'pilot stand poster uses the Holy Smash restaurant design and scalable QR'
+    );
     const homeHtml = await (await fetch(`${BASE}/`)).text();
     ok(homeHtml.includes('DORAKQR') && homeHtml.includes('<h1>DorakQR</h1>') && !homeHtml.includes('BalaWait') && !homeHtml.includes('PIN: 1234'), 'home page uses DorakQR brand and does not expose staff PIN');
     const pilotManifest = await (await fetch(`${BASE}/s/holy-smash/manifest.webmanifest`)).json();

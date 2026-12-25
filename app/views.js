@@ -1425,7 +1425,60 @@ const adminDailyLogDetailPage = (shop, date, summary = {}, orders = [], { lang =
 
 /* ---------- Stand / home / 404 ---------- */
 
-const standPage = (shop, qrSvg) => `<!doctype html>
+const standPage = (shop, qrSvg) => {
+  const theme = themeOf(shop);
+  if (theme.key === 'holysmash') {
+    return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR stand — ${esc(shop.name_ar)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;600;700;800&family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    @page { size: A6; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #F2E7DA; font-family: 'Cairo', 'Archivo', sans-serif; color: #2A1416; }
+    .stand { width: 105mm; height: 148mm; margin: 0 auto; background: #FBF6EE; display: flex; flex-direction: column; overflow: hidden; }
+    .band { background: #9D2235; padding: 5mm 5mm 4.2mm; display: flex; align-items: center; justify-content: center; }
+    .band img { display: block; height: 18mm; width: auto; max-width: 78%; object-fit: contain; }
+    .wave { color: #9D2235; background: #FBF6EE; height: 4.4mm; display: block; flex: none; }
+    .wave svg { display: block; width: 100%; height: 100%; }
+    .body { flex: 1; padding: 2.2mm 8mm 4mm; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.5mm; }
+    .body h1 { font-family: 'Cairo', sans-serif; font-weight: 900; font-size: 21pt; line-height: 1.22; margin: 0; color: #2A1416; }
+    .body p { margin: 0; font-size: 8.8pt; font-weight: 500; color: #6E4B4E; line-height: 1.5; }
+    .qr { width: 53mm; height: 53mm; background: #FFFFFF; border: 0.6mm solid #2A1416; border-radius: 2.2mm; padding: 2.2mm; margin: 2.6mm 0 2mm; box-shadow: 0 1.2mm 0 rgba(42, 20, 22, .12); }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    .chip { display: inline-block; font-size: 8pt; font-weight: 800; color: #9D2235; border: 0.45mm solid #9D2235; border-radius: 99px; padding: 0.9mm 4mm; line-height: 1.6; }
+    .foot { border-top: 0.4mm solid #E8D9CC; padding: 2mm 4mm 2.4mm; text-align: center; font-size: 6.8pt; font-weight: 600; color: #6E4B4E; letter-spacing: .02em; }
+    .foot bdi { font-family: 'Archivo', sans-serif; }
+    .print { position: fixed; top: 10px; left: 10px; padding: 8px 12px; border-radius: 8px; border: 0; background: #9D2235; color: #FFFFFF; font-family: 'Cairo', sans-serif; font-weight: 700; cursor: pointer; }
+    @media print { .print { display: none; } body { background: #fff; } }
+  </style>
+</head>
+<body>
+  <button class="print" onclick="window.print()">طباعة</button>
+  <div class="stand">
+    <div class="band">
+      <img src="${theme.logoWhite}" alt="${esc(shop.name_en || shop.name_ar)}">
+    </div>
+    <div class="wave" aria-hidden="true">
+      <svg viewBox="0 0 300 12" preserveAspectRatio="none"><path d="M0 6 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 6 T 125 6 T 150 6 T 175 6 T 200 6 T 225 6 T 250 6 T 275 6 T 300 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </div>
+    <div class="body">
+      <h1>امسح وتابع طلبك</h1>
+      <p>اكتب رقم طلبك، واعرف وقت الجهوزية — ومننبّهك لما يجهز.</p>
+      <div class="qr">${qrSvg}</div>
+      <span class="chip">بدون تطبيق</span>
+    </div>
+    <div class="foot">${esc(shop.name_ar)} · <bdi dir="ltr">Powered by DorakQR</bdi></div>
+  </div>
+</body>
+</html>`;
+  }
+  return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -1436,7 +1489,7 @@ const standPage = (shop, qrSvg) => `<!doctype html>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&family=Baloo+Bhaijaan+2:wght@400..800&family=Cairo:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&display=swap" rel="stylesheet">
   <style>
     @page { size: A6; margin: 0; }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { margin: 0; background: #EFE3C4; font-family: 'Cairo', sans-serif; color: #42302D; }
     .stand { width: 105mm; height: 148mm; margin: 0 auto; background: #FBF3E2; display: flex; flex-direction: column; overflow: hidden; }
     .band { background: #2F5E8E; color: #FBF3E2; padding: 5mm; display: flex; align-items: center; justify-content: center; gap: 3mm; }
@@ -1470,6 +1523,7 @@ const standPage = (shop, qrSvg) => `<!doctype html>
   </div>
 </body>
 </html>`;
+};
 
 const homePage = () => layout({
   title: 'DorakQR',

@@ -202,12 +202,13 @@ function manifestFor({ name, startUrl, theme = views.THEMES.balawait }) {
 
 function qrSvgFor(c, shop) {
   const url = `${baseUrl(c)}/s/${shop.slug}`;
+  const qrColor = views.themeOf(shop).key === 'holysmash' ? '#2A1416' : '#1F3A5F';
   const qr = new QRCode({
     content: url,
     padding: 1,
     width: 600,
     height: 600,
-    color: '#1F3A5F',
+    color: qrColor,
     background: '#FFFFFF',
     ecl: 'M',
     join: true,
