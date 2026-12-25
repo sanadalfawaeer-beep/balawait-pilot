@@ -486,30 +486,35 @@ const requireShopApi = async (req, res, next) => {
 
 app.get('/staff', async (req, res) => {
   const shops = await listShops();
-  res.send(views.staffChooserPage(shops));
+  const lang = getLang(req);
+  if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
+  res.send(views.staffChooserPage(shops, { lang }));
 });
 
 app.get('/staff/:slug', async (req, res) => {
   const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
 
+  const lang = getLang(req);
+  if (req.query.lang === 'en' || req.query.lang === 'ar') setLangCookie(res, lang);
   const session = getShopSession(req);
   if (!session || String(session.shopId) !== String(shop.id)) {
-    return res.send(views.staffLoginPage(shop));
+    return res.send(views.staffLoginPage(shop, { lang }));
   }
 
   const orders = await listOrdersForDate(shop.id);
   const stats = await statsForShop(shop.id);
-  const message = OK[req.query.ok] || null;
-  const error = ERR[req.query.err] || null;
-  res.send(views.staffBoardPage(shop, orders, stats, { message, error }));
+  const message = req.query.ok ? views.staffText(lang, String(req.query.ok)) : null;
+  const error = req.query.err ? views.staffText(lang, String(req.query.err)) : null;
+  res.send(views.staffBoardPage(shop, orders, stats, { message, error, lang }));
 });
 
 app.get('/api/staff/:slug/board', requireShopApi, async (req, res) => {
   const { shop } = req;
+  const lang = getLang(req);
   const orders = await listOrdersForDate(shop.id);
   const stats = await statsForShop(shop.id);
-  const fragments = views.staffBoardSections(shop, orders, stats);
+  const fragments = views.staffBoardSections(shop, orders, stats, lang);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: true,
@@ -522,13 +527,14 @@ app.get('/api/staff/:slug/board', requireShopApi, async (req, res) => {
 app.post('/staff/:slug/login', async (req, res) => {
   const shop = await getShopBySlug(req.params.slug);
   if (!shop) return res.status(404).send(views.notFoundPage());
+  const lang = getLang(req);
 
   if (!rateLimit(`pin:${clientKey(req)}:${shop.id}`, 8, 15 * 60 * 1000)) {
-    return res.status(429).send(views.staffLoginPage(shop, { error: ERR.rate }));
+    return res.status(429).send(views.staffLoginPage(shop, { error: views.staffText(lang, 'rate'), lang }));
   }
 
   if (!verifyPin(req.body.pin || '', shop.pin_hash)) {
-    return res.status(401).send(views.staffLoginPage(shop, { error: ERR.pin }));
+    return res.status(401).send(views.staffLoginPage(shop, { error: views.staffText(lang, 'pin'), lang }));
   }
 
   setShopSession(res, shop);

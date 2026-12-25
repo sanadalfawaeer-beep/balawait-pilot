@@ -190,6 +190,25 @@ async function getJson(pathname, headers = {}) {
 
     const cookieHeader = { cookie: [...staff.cookies].map(([k, v]) => `${k}=${v}`).join('; ') };
 
+    /* ---------- English staff UI ---------- */
+
+    const staffEn = new Client();
+    const switchEnStaff = await staffEn.request(`/lang/en?next=${encodeURIComponent('/staff')}`);
+    const chooserEnHtml = await (await staffEn.request('/staff')).text();
+    ok(switchEnStaff.status === 302 && chooserEnHtml.includes('<html lang="en" dir="ltr">') && chooserEnHtml.includes('Choose a shop') && chooserEnHtml.includes('Holy Smash Burger') && chooserEnHtml.includes('/staff/holy-smash'), 'staff chooser supports English');
+
+    const loginEnHtml = await (await staffEn.request(`/staff/${slug}`)).text();
+    ok(loginEnHtml.includes('Staff login') && loginEnHtml.includes('Enter the shop PIN.') && loginEnHtml.includes('class="lang-toggle"'), 'English staff login page with language toggle');
+
+    const wrongPinEn = await staffEn.request(`/staff/${slug}/login`, { method: 'POST', form: { pin: '0000' } });
+    ok(wrongPinEn.status === 401 && (await wrongPinEn.text()).includes('Wrong PIN. Try again.'), 'English staff login error is localized');
+
+    const loginEn = await staffEn.request(`/staff/${slug}/login`, { method: 'POST', form: { pin } });
+    const boardEnHtml = await (await staffEn.request(`/staff/${slug}`)).text();
+    ok(loginEn.status === 302 && boardEnHtml.includes('<html lang="en" dir="ltr">') && boardEnHtml.includes('Orders appear automatically') && boardEnHtml.includes('Orders today') && boardEnHtml.includes('Sound alert') && boardEnHtml.includes('Log out') && boardEnHtml.includes('lang-toggle--header'), 'English staff board renders with language toggle');
+    ok(boardEnHtml.includes('app-top--staff') && !boardEnHtml.includes('الطلبات تظهر لحالها'), 'English staff board uses the staff header hook with no Arabic leftovers');
+    const cookieHeaderEn = { cookie: [...staffEn.cookies].map(([k, v]) => `${k}=${v}`).join('; ') };
+
     /* ---------- Customer lookup creates tracking order ---------- */
 
     const customer = new Client();
@@ -242,6 +261,11 @@ async function getJson(pathname, headers = {}) {
     ok(boardApi.data.sections.stats.includes('جاهز الآن') && boardApi.data.sections.stats.includes('مسحات QR'), 'stats show ready-now and QR scans');
     ok(boardApi.data.sections.stats.includes('1'), 'stats include tracked scan count');
     ok(!boardApi.data.sections.preparing.includes('order-items'), 'board card has no order summary');
+
+    const boardEnApi = await getJson(`/api/staff/${slug}/board`, cookieHeaderEn);
+    ok(boardEnApi.data.counts.preparing === 1 && boardEnApi.data.sections.preparing.includes(`data-order-id="${order.id}"`) && boardEnApi.data.sections.preparing.includes('Mark ready') && boardEnApi.data.sections.preparing.includes('Cancel'), 'English board API renders localized order cards');
+    ok(boardEnApi.data.sections.stats.includes('Orders today') && boardEnApi.data.sections.stats.includes('QR scans'), 'English board API renders localized stats');
+    ok(boardEnApi.data.sections.preparing.includes('ETA 9 min'), 'English order card shows localized ETA');
 
     /* ---------- Push endpoints ---------- */
 
@@ -309,6 +333,9 @@ async function getJson(pathname, headers = {}) {
     statusApi = await getJson(`/api/orders/${order.token}`);
     ok(statusApi.data.status === 'collected', 'status API reports collected');
     ok((await store.listPushSubscriptions(order.id)).length === 0, 'push subscriptions removed on collection');
+
+    const enDoneHtml = await (await staffEn.request(`/staff/${slug}?ok=collected`)).text();
+    ok(enDoneHtml.includes('Order marked collected — the customer rating screen is now showing.') && enDoneHtml.includes('Collected'), 'English staff board shows localized status and action messages');
 
     /* ---------- Rating → Google redirect ---------- */
 

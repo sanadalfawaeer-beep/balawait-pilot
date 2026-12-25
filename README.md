@@ -68,7 +68,9 @@ Open `http://localhost:3000`.
 ### Staff (iPad-first)
 
 - `/staff` shows a **shop chooser** listing every restaurant/café in the database; picking one goes to `/staff/{slug}`.
+- **Arabic / English toggle** on all staff screens: chooser (`/staff`), PIN login and board. It uses the same `bw_lang` cookie as the customer UI (`/lang/en?next=...`); the staff board and `/api/staff/{slug}/board` fragments render in the selected language (LTR + English labels, buttons, stats, messages, and JS strings for Online/Offline and sound toggle).
 - Enter the shop PIN → the login screen and board adopt that shop's visual identity (for Holy Smash: red/cream palette, Holy Smash logo, Anton/Cairo, red/ink action buttons, `Powered by BalaWait` footer). `/staff` chooser and `/admin` stay in BalaWait branding.
+- **Bigger logos on staff UI:** Holy Smash header logo 66px (52px phone), login logo 148px (132px phone), larger BalaWait brand and shop logos on the chooser.
 - Orders appear automatically when customers enter their numbers (board polls every 4 s while visible; hidden tabs pause and refresh immediately on focus/visibility); new cards highlight and can chime (optional sound toggle).
 - Two columns: **قيد التحضير** and **جاهز**; collapsed **خلصت اليوم** list with ratings.
 - Actions: **جاهز**, **تم التسليم**, undo within 30 s, cancel.
@@ -86,7 +88,7 @@ Shop `holy-smash` uses the **`holysmash` customer theme** (set in `/admin` → E
 
 ### Customer languages (Arabic / English)
 
-Customer screens — lookup, notification confirmation, ETA, ready, rating — have a pill toggle above the card (`English` on Arabic pages, `العربية` on English pages). Arabic (RTL) is the default; choosing English sets a `bw_lang` cookie, switches to `dir="ltr"`, uses `name_en` for the shop, and translates the customer copy, ETA formatting and dynamic JS messages (chime/ready states, rating thanks, page titles). Switching language on the notification step keeps the order context (`/o/{token}?step=notify`), and on the status page keeps `/o/{token}`. The `/staff` chooser, staff board and `/admin` remain Arabic.
+Customer screens — lookup, notification confirmation, ETA, ready, rating — have a pill toggle above the card (`English` on Arabic pages, `العربية` on English pages). Arabic (RTL) is the default; choosing English sets a `bw_lang` cookie, switches to `dir="ltr"`, uses `name_en` for the shop, and translates the customer copy, ETA formatting and dynamic JS messages (chime/ready states, rating thanks, page titles). Switching language on the notification step keeps the order context (`/o/{token}?step=notify`), and on the status page keeps `/o/{token}`. The `/staff` chooser, staff login and staff board have the same English/Arabic toggle; `/admin` remains English-only.
 
 ### Alerts — sound, vibration, and Web Push
 
@@ -115,7 +117,7 @@ cd app
 npm run smoke
 ```
 
-**103 checks passed** (Firestore backend) — canonical Holy Smash Google Maps URL, admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with no Home Screen install tip and faster polling constants, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
+**112 checks passed** (Firestore backend) — canonical Holy Smash Google Maps URL, admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, English staff chooser/login/board/API (including localized errors, cards, stats and action messages), lookup → alert-permission screen (sound & vibration ask, no skip button, JS-gated button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API (including ring-again/stop-sound controls and order number on the rating screen), push key/service worker (icon + vibration options), loud-chime client bundle with no Home Screen install tip and faster polling constants, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 
@@ -147,7 +149,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - No POS validation: any number 1–9999 creates a tracker card; staff can cancel wrong/prank cards.
 - No per-order ETA, no repeat-ring button, no auto-expiry, no low-rating gating (all ratings redirect to Google).
 - No seller order creation, no order items, no WhatsApp/phone capture.
-- Customer UI is Arabic-first with an English toggle; staff, chooser and admin UI are Arabic-only.
+- Customer and staff UIs are Arabic-first with an English toggle; `/admin` remains English-only.
 - In-page sound + vibration require the order page to stay open (screen wake lock is held while visible). If the page is closed/backgrounded, only Web Push can deliver the ready alert (Android Chrome, desktop, iPhone Home Screen web app).
 - iPhone Safari tabs cannot receive background Web Push and iOS Safari has no vibration API — sound + full-screen alert work while the page is open. Background notifications on iPhone require adding the page to the Home Screen (iOS 16.4+), but the customer UI no longer shows an install tip. In-app browsers (WhatsApp/Instagram) and non-HTTPS links show a short tip; sound still works while the page is open.
 - One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.

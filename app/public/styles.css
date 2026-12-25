@@ -1230,3 +1230,49 @@ html[lang="en"] .rating-order { font-family: 'Archivo', 'Segoe UI', sans-serif; 
   font-weight: 700;
   color: rgba(251, 243, 226, .72);
 }
+
+/* ---------- Staff UI: bigger logos + bilingual header ---------- */
+
+.app-top--staff .brand .mark { width: 46px; height: 46px; }
+.app-top--staff .wordmark { font-size: 22px; }
+.app-top--staff .wordmark-ar { font-size: 9px; }
+.theme-holysmash .app-top .hs-logo { height: 66px; max-width: 240px; }
+.theme-holysmash .login-card .hs-logo { height: 148px; max-width: 82%; }
+.chooser-card .brand { gap: 12px; }
+.chooser-card .brand .mark { width: 54px; height: 54px; }
+.chooser-card .wordmark { font-size: 24px; }
+.chooser-card .wordmark-ar { font-size: 10px; }
+.shop-choice-mark { width: 58px; height: 58px; border-radius: 16px; }
+.shop-choice-mark--logo { padding: 5px; }
+.staff-chooser-wrap { width: min(460px, 100%); }
+.staff-chooser-wrap > .chooser-card { width: 100%; }
+.app-top .lang-toggle--header {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 11px;
+  box-shadow: none;
+}
+
+html[lang="en"] .shop-choice-text strong,
+html[lang="en"] .theme-holysmash .chip,
+html[lang="en"] .theme-holysmash .done-row,
+html[lang="en"] .theme-holysmash .order-meta,
+html[lang="en"] .theme-holysmash .mode-banner,
+html[lang="en"] .theme-holysmash .stat span,
+html[lang="en"] .theme-holysmash .empty,
+html[lang="en"] .theme-holysmash .done-list summary {
+  font-family: 'Archivo', 'Segoe UI', sans-serif;
+}
+html[lang="en"] .theme-holysmash .done-list summary { font-weight: 800; }
+html[lang="en"] .theme-holysmash .done-list summary span { font-family: 'Archivo', 'Segoe UI', sans-serif; }
+
+@media (max-width: 759px) {
+  .app-top--staff .brand .mark { width: 40px; height: 40px; }
+  .app-top--staff .wordmark { font-size: 19px; }
+  .theme-holysmash .app-top .hs-logo { height: 52px; max-width: 190px; }
+  .theme-holysmash .login-card .hs-logo { height: 132px; }
+  .chooser-card .brand .mark { width: 48px; height: 48px; }
+  .chooser-card .wordmark { font-size: 22px; }
+  .shop-choice-mark { width: 54px; height: 54px; border-radius: 15px; }
+  .app-top .lang-toggle--header { min-height: 32px; padding: 0 10px; font-size: 11px; }
+}

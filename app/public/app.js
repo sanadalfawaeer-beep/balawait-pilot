@@ -175,7 +175,11 @@
       tip_unsupported: 'هذا المتصفح ما بيدعم إشعارات المتصفح — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة. افتح الرابط في Chrome أو Safari.',
       tip_denied: 'إشعارات المتصفح محظورة لهذا الموقع — الصوت والاهتزاز بيشتغلوا طول ما الصفحة مفتوحة. للسماح: اضغط أيقونة القفل جنب الرابط ← الإشعارات ← سماح.',
       tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح الإشعارات. الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.',
-      tip_push_failed: 'إشعارات النظام ما اشتغلت — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.'
+      tip_push_failed: 'إشعارات النظام ما اشتغلت — الصوت والاهتزاز شغالين طول ما الصفحة مفتوحة.',
+      staff_sound_off: 'تنبيه صوتي',
+      staff_sound_on: 'الصوت شغال ✓',
+      staff_conn_ok: 'متصل',
+      staff_conn_off: 'لا يوجد اتصال — إعادة المحاولة'
     },
     en: {
       enabling: 'Enabling...',
@@ -211,7 +215,11 @@
       tip_unsupported: "This browser doesn't support browser notifications — sound and vibration work while the page is open. Open this link in Chrome or Safari.",
       tip_denied: 'Browser notifications are blocked for this site — sound and vibration still work while the page is open. To allow them: tap the lock icon in the address bar → Notifications → Allow.',
       tip_dismissed: 'Please tap “Allow” when the browser asks for notifications. Sound and vibration work while the page is open either way.',
-      tip_push_failed: "System notifications didn't work — sound and vibration still work while the page is open."
+      tip_push_failed: "System notifications didn't work — sound and vibration still work while the page is open.",
+      staff_sound_off: 'Sound alert',
+      staff_sound_on: 'Sound on ✓',
+      staff_conn_ok: 'Online',
+      staff_conn_off: 'Offline — retrying'
     }
   };
 
@@ -847,7 +855,7 @@
 
     function updateSoundBtn() {
       if (!soundBtn) return;
-      soundBtn.textContent = soundEnabled ? 'الصوت شغال ✓' : 'تنبيه صوتي';
+      soundBtn.textContent = soundEnabled ? tr('staff_sound_on') : tr('staff_sound_off');
       soundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
     }
 
@@ -911,10 +919,10 @@
       connEl.classList.remove('conn--ok', 'conn--off');
       if (state === 'ok') {
         connEl.classList.add('conn--ok');
-        connEl.textContent = 'متصل';
+        connEl.textContent = tr('staff_conn_ok');
       } else {
         connEl.classList.add('conn--off');
-        connEl.textContent = 'لا يوجد اتصال — إعادة المحاولة';
+        connEl.textContent = tr('staff_conn_off');
       }
     }
 

@@ -40,16 +40,17 @@ const elapsed = (iso) => {
   return `${mins}:${secs}`;
 };
 
-const fmtMinutes = (value) => {
+const fmtMinutes = (value, lang = 'ar') => {
   if (value == null || !Number.isFinite(Number(value))) return '—';
   const n = Number(value);
-  return n < 10 ? `${n.toFixed(1)} د` : `${Math.round(n)} د`;
+  const unit = normalizeLang(lang) === 'en' ? 'min' : 'د';
+  return n < 10 ? `${n.toFixed(1)} ${unit}` : `${Math.round(n)} ${unit}`;
 };
 
-const nextAction = (status) => ({
-  new: { label: 'ابدأ التحضير', cls: 'btn--primary' },
-  preparing: { label: 'جاهز', cls: 'btn--accent' },
-  ready: { label: 'تم التسليم', cls: 'btn--success' }
+const nextAction = (status, lang = 'ar') => ({
+  new: { label: st(lang, 'action_start'), cls: 'btn--primary' },
+  preparing: { label: st(lang, 'action_ready'), cls: 'btn--accent' },
+  ready: { label: st(lang, 'action_collected'), cls: 'btn--success' }
 }[status] || null);
 
 const previousStatus = {
@@ -280,6 +281,91 @@ const ct = (lang, key, vars = null) => {
   return text;
 };
 
+/* ---------- Staff translations (Arabic + English) ---------- */
+
+const STAFF_T = {
+  chooser_title: { ar: 'اختر المحل — BalaWait', en: 'Choose a shop — BalaWait' },
+  chooser_h1: { ar: 'اختر المحل', en: 'Choose a shop' },
+  chooser_sub: { ar: 'اختر المطعم أو الكافيه عشان تكمل للوحة الموظفين.', en: 'Pick the restaurant or café to continue to the staff board.' },
+  chooser_empty: { ar: 'ما في محلات بعد. أضف محل من لوحة الإدارة.', en: 'No shops yet. Add a shop from the admin panel.' },
+  eta_short: { ar: 'ETA {n} د', en: 'ETA {n} min' },
+  home: { ar: 'الرئيسية', en: 'Home' },
+  admin: { ar: 'الإدارة', en: 'Admin' },
+  login_title: { ar: 'دخول الموظفين — {shop}', en: 'Staff login — {shop}' },
+  login_h1: { ar: 'دخول الموظفين', en: 'Staff login' },
+  login_sub: { ar: 'أدخل رمز المحل السري.', en: 'Enter the shop PIN.' },
+  pin_label: { ar: 'رمز الدخول', en: 'PIN' },
+  login_btn: { ar: 'دخول', en: 'Log in' },
+  change_shop: { ar: 'تغيير المحل', en: 'Change shop' },
+  customer_view: { ar: 'واجهة الزبون', en: 'Customer view' },
+  board_title: { ar: 'لوحة {shop}', en: 'Staff board — {shop}' },
+  connected: { ar: 'متصل', en: 'Online' },
+  offline: { ar: 'لا يوجد اتصال — إعادة المحاولة', en: 'Offline — retrying' },
+  sound_off: { ar: 'تنبيه صوتي', en: 'Sound alert' },
+  sound_on: { ar: 'الصوت شغال ✓', en: 'Sound on ✓' },
+  qr_poster: { ar: 'بوستر QR', en: 'QR poster' },
+  logout: { ar: 'خروج', en: 'Log out' },
+  stat_today: { ar: 'طلبات اليوم', en: 'Orders today' },
+  stat_preparing: { ar: 'قيد التحضير', en: 'Preparing' },
+  stat_ready_now: { ar: 'جاهز الآن', en: 'Ready now' },
+  stat_avg_prep: { ar: 'متوسط التحضير', en: 'Avg prep' },
+  stat_on_time: { ar: 'على الوقت', en: 'On time' },
+  stat_qr: { ar: 'مسحات QR', en: 'QR scans' },
+  mode_title: { ar: 'الطلبات تظهر لحالها', en: 'Orders appear automatically' },
+  mode_hint: {
+    ar: 'أول ما الزبون يمسح الـQR ويكتب رقمه، بيطلع الطلب هون. اضغط «جاهز» لما يجهز، و«تم التسليم» لما يستلمه — وبعدها بتطلعله شاشة التقييم.',
+    en: 'As soon as a customer scans the QR and enters their number, the order appears here. Tap “Mark ready” when it is done, and “Collected” when they pick it up — then their rating screen opens.'
+  },
+  col_preparing: { ar: 'قيد التحضير', en: 'Preparing' },
+  col_ready: { ar: 'جاهز', en: 'Ready' },
+  empty_preparing: { ar: 'ما في طلبات قيد التحضير. أول ما زبون يمسح الـQR ويكتب رقمه، بيطلع الطلب هون.', en: 'No orders in preparation. Once a customer scans the QR and enters their number, the order will appear here.' },
+  empty_ready: { ar: 'ما في طلبات جاهزة.', en: 'No ready orders.' },
+  done_today: { ar: 'خلصت اليوم', en: 'Done today' },
+  rating_short: { ar: 'تقييم {rating}/5', en: 'Rating {rating}/5' },
+  action_start: { ar: 'ابدأ التحضير', en: 'Start preparing' },
+  action_ready: { ar: 'جاهز', en: 'Mark ready' },
+  action_collected: { ar: 'تم التسليم', en: 'Collected' },
+  undo: { ar: 'تراجع', en: 'Undo' },
+  cancel: { ar: 'إلغاء', en: 'Cancel' },
+  cancel_confirm: { ar: 'تلغي هذا الطلب؟', en: 'Cancel this order?' },
+  msg_advanced: { ar: 'تم تحديث الطلب.', en: 'Order updated.' },
+  msg_undone: { ar: 'تم التراجع خطوة.', en: 'Undid the last step.' },
+  msg_cancelled: { ar: 'تم إلغاء الطلب.', en: 'Order cancelled.' },
+  msg_collected: { ar: 'تم تسليم الطلب — بتطلع للزبون شاشة التقييم.', en: 'Order marked collected — the customer rating screen is now showing.' },
+  err_pin: { ar: 'الرمز غلط. جرّب مرة ثانية.', en: 'Wrong PIN. Try again.' },
+  err_rate: { ar: 'محاولات كثيرة. جرّب بعد شوي.', en: 'Too many attempts. Try again shortly.' },
+  err_undo_late: { ar: 'ما فيك تراجع بعد 30 ثانية.', en: 'Undo is only available for 30 seconds.' },
+  err_undo_none: { ar: 'ما في خطوة سابقة.', en: 'No previous step to undo.' },
+  err_not_found: { ar: 'الطلب مش موجود.', en: 'Order not found.' },
+  err_server: { ar: 'صار خطأ. جرّب مرة ثانية.', en: 'Something went wrong. Try again.' }
+};
+
+const STAFF_CODES = {
+  advanced: 'msg_advanced',
+  undone: 'msg_undone',
+  cancelled: 'msg_cancelled',
+  collected: 'msg_collected',
+  pin: 'err_pin',
+  rate: 'err_rate',
+  undo_late: 'err_undo_late',
+  undo_none: 'err_undo_none',
+  not_found: 'err_not_found',
+  server: 'err_server'
+};
+
+const st = (lang, key, vars = null) => {
+  const entry = STAFF_T[key];
+  let text = entry ? entry[normalizeLang(lang)] : key;
+  if (vars) {
+    Object.keys(vars).forEach((name) => {
+      text = text.replace(new RegExp(`\\{${name}\\}`, 'g'), String(vars[name]));
+    });
+  }
+  return text;
+};
+
+const staffText = (lang, code) => (STAFF_CODES[code] ? st(lang, STAFF_CODES[code]) : null);
+
 const shopName = (shop, lang) =>
   normalizeLang(lang) === 'en' && shop.name_en ? shop.name_en : shop.name_ar;
 
@@ -306,11 +392,12 @@ const globeSvg = () => `
     <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
   </svg>`;
 
-const langToggle = (lang, next = '/') => {
+const langToggle = (lang, next = '/', extraClass = '') => {
   const current = normalizeLang(lang);
   const target = ct(current, 'switch_lang');
   const safeNext = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/';
-  return `<a class="lang-toggle" href="/lang/${target}?next=${encodeURIComponent(safeNext)}" lang="${target}" hreflang="${target}" aria-label="${esc(ct(current, 'switch_aria'))}">${globeSvg()}<span>${esc(ct(current, 'switch_label'))}</span></a>`;
+  const cls = extraClass ? `lang-toggle ${extraClass}` : 'lang-toggle';
+  return `<a class="${cls}" href="/lang/${target}?next=${encodeURIComponent(safeNext)}" lang="${target}" hreflang="${target}" aria-label="${esc(ct(current, 'switch_aria'))}">${globeSvg()}<span>${esc(ct(current, 'switch_label'))}</span></a>`;
 };
 
 const layout = ({ title, body, scripts = true, manifest = '/manifest.webmanifest', theme = null, lang = 'ar' }) => {
@@ -552,60 +639,77 @@ const customerNotifyPage = (shop, order, { lang = 'ar', next = '/' } = {}) => {
 
 /* ---------- Staff ---------- */
 
-const staffChooserPage = (shops) => layout({
-  title: 'اختر المحل — BalaWait',
-  body: `
+const staffChooserPage = (shops, { lang = 'ar' } = {}) => {
+  const l = normalizeLang(lang);
+  return layout({
+    title: st(l, 'chooser_title'),
+    lang: l,
+    body: `
   <main class="center-shell staff-chooser-shell">
-    <section class="customer-card chooser-card">
-      ${brand()}
-      <h1>اختر المحل</h1>
-      <p class="muted">اختر المطعم أو الكافيه عشان تكمل للوحة الموظفين.</p>
-      <div class="shop-choices">
-        ${shops.length ? shops.map((shop) => {
-          const theme = themeOf(shop);
-          const mark = theme.key === 'holysmash'
-            ? `<span class="shop-choice-mark shop-choice-mark--logo"><img src="${theme.logoRed}" alt=""></span>`
-            : `<span class="shop-choice-mark">${esc((shop.name_ar || shop.slug || '?').trim().charAt(0))}</span>`;
-          return `
-          <a class="shop-choice" href="/staff/${esc(encodeURIComponent(shop.slug))}">
-            ${mark}
-            <span class="shop-choice-text">
-              <strong>${esc(shop.name_ar)}</strong>
-              <span class="hint">${esc(shop.name_en || shop.slug)} · ETA ${Number(shop.default_eta_min)} د</span>
-            </span>
-            <span class="shop-choice-arrow" aria-hidden="true">‹</span>
-          </a>`;
-        }).join('') : '<p class="empty">ما في محلات بعد. أضف محل من لوحة الإدارة.</p>'}
-      </div>
-      <p class="hint"><a href="/">الرئيسية</a> · <a href="/admin">الإدارة</a></p>
-    </section>
+    <div class="customer-wrap staff-chooser-wrap">
+      <div class="customer-topbar">${langToggle(l, '/staff')}</div>
+      <section class="customer-card chooser-card">
+        ${brand()}
+        <h1>${esc(st(l, 'chooser_h1'))}</h1>
+        <p class="muted">${esc(st(l, 'chooser_sub'))}</p>
+        <div class="shop-choices">
+          ${shops.length ? shops.map((shop) => {
+            const theme = themeOf(shop);
+            const primary = shopName(shop, l);
+            const secondary = l === 'en' ? (shop.name_ar || shop.slug) : (shop.name_en || shop.slug);
+            const mark = theme.key === 'holysmash'
+              ? `<span class="shop-choice-mark shop-choice-mark--logo"><img src="${theme.logoRed}" alt=""></span>`
+              : `<span class="shop-choice-mark">${esc((primary || shop.slug || '?').trim().charAt(0))}</span>`;
+            return `
+            <a class="shop-choice" href="/staff/${esc(encodeURIComponent(shop.slug))}">
+              ${mark}
+              <span class="shop-choice-text">
+                <strong>${esc(primary)}</strong>
+                <span class="hint">${esc(secondary)} · ${esc(st(l, 'eta_short', { n: Number(shop.default_eta_min) }))}</span>
+              </span>
+              <span class="shop-choice-arrow" aria-hidden="true">${l === 'en' ? '›' : '‹'}</span>
+            </a>`;
+          }).join('') : `<p class="empty">${esc(st(l, 'chooser_empty'))}</p>`}
+        </div>
+        <p class="hint"><a href="/">${esc(st(l, 'home'))}</a> · <a href="/admin">${esc(st(l, 'admin'))}</a></p>
+      </section>
+    </div>
   </main>`
-});
+  });
+};
 
-const staffLoginPage = (shop, { error = null } = {}) => layout({
-  title: `دخول الموظفين — ${shop.name_ar}`,
-  manifest: `/staff/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
-  theme: themeOf(shop),
-  body: `
+const staffLoginPage = (shop, { error = null, lang = 'ar' } = {}) => {
+  const l = normalizeLang(lang);
+  const name = shopName(shop, l);
+  return layout({
+    title: st(l, 'login_title', { shop: name }),
+    manifest: `/staff/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
+    theme: themeOf(shop),
+    lang: l,
+    body: `
   <main class="center-shell">
-    <section class="customer-card login-card">
-      ${customerBrand(shop)}
-      ${hsWave()}
-      <p class="shop-label">${esc(shop.name_ar)}</p>
-      <h1>دخول الموظفين</h1>
-      <p class="muted">أدخل رمز المحل السري.</p>
-      ${banner('error', error)}
-      <form method="post" action="/staff/${esc(shop.slug)}/login" class="lookup-form">
-        <label for="pin">رمز الدخول</label>
-        <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]*"
-               required autofocus autocomplete="off" placeholder="••••" maxlength="8">
-        <button class="btn btn--primary btn--block">دخول</button>
-      </form>
-      <p class="hint"><a href="/staff">تغيير المحل</a> · <a href="/s/${esc(shop.slug)}">واجهة الزبون</a></p>
-      ${poweredLine(shop)}
-    </section>
+    <div class="customer-wrap">
+      <div class="customer-topbar">${langToggle(l, `/staff/${shop.slug}`)}</div>
+      <section class="customer-card login-card">
+        ${customerBrand(shop)}
+        ${hsWave()}
+        <p class="shop-label">${esc(name)}</p>
+        <h1>${esc(st(l, 'login_h1'))}</h1>
+        <p class="muted">${esc(st(l, 'login_sub'))}</p>
+        ${banner('error', error)}
+        <form method="post" action="/staff/${esc(shop.slug)}/login" class="lookup-form">
+          <label for="pin">${esc(st(l, 'pin_label'))}</label>
+          <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]*"
+                 required autofocus autocomplete="off" placeholder="••••" maxlength="8">
+          <button class="btn btn--primary btn--block">${esc(st(l, 'login_btn'))}</button>
+        </form>
+        <p class="hint"><a href="/staff">${esc(st(l, 'change_shop'))}</a> · <a href="/s/${esc(shop.slug)}">${esc(st(l, 'customer_view'))}</a></p>
+        ${poweredLine(shop)}
+      </section>
+    </div>
   </main>`
-});
+  });
+};
 
 const staffChipClass = (order) => ({
   new: 'chip--preparing',
@@ -615,51 +719,56 @@ const staffChipClass = (order) => ({
   cancelled: 'chip--danger'
 }[order.status] || 'chip--preparing');
 
-const orderCard = (shop, order) => {
-  const action = nextAction(order.status);
+const orderCard = (shop, order, lang = 'ar') => {
+  const l = normalizeLang(lang);
+  const action = nextAction(order.status, l);
   const active = ['new', 'preparing', 'ready'].includes(order.status);
   const undoAllowed = canUndo(order);
-  const label = customerStatusLabel(order.status);
+  const label = customerStatusLabel(order.status, l);
   return `
   <article class="order-card status-${esc(order.status)}"
            data-order-id="${esc(order.id)}" data-status="${esc(order.status)}">
     <div class="order-top">
       <span class="order-num">#${Number(order.display_number)}</span>
       <div class="order-chips">
-        <span class="chip ${staffChipClass(order)}">${label}</span>
+        <span class="chip ${staffChipClass(order)}">${esc(label)}</span>
       </div>
     </div>
     <div class="order-meta">
-      <span data-elapsed="${esc(order.created_at)}">${elapsed(order.created_at)}</span> · ETA ${Number(order.eta_min)} د
-      ${order.rating ? ` · تقييم ${Number(order.rating)}/5` : ''}
+      <span data-elapsed="${esc(order.created_at)}">${elapsed(order.created_at)}</span> · ${esc(st(l, 'eta_short', { n: Number(order.eta_min) }))}
+      ${order.rating ? ` · ${esc(st(l, 'rating_short', { rating: Number(order.rating) }))}` : ''}
     </div>
     ${action ? `
       <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/advance">
-        <button class="btn ${action.cls} btn--block btn--staff">${action.label}</button>
+        <button class="btn ${action.cls} btn--block btn--staff">${esc(action.label)}</button>
       </form>` : ''}
     ${active ? `
       <div class="order-actions">
         ${undoAllowed ? `
           <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/undo">
-            <button type="submit" class="link-btn">تراجع</button>
+            <button type="submit" class="link-btn">${esc(st(l, 'undo'))}</button>
           </form>` : ''}
         <form method="post" action="/staff/${esc(shop.slug)}/orders/${esc(encodeURIComponent(order.id))}/cancel"
-              data-confirm="تلغي هذا الطلب؟">
-          <button type="submit" class="link-btn link-btn--danger">إلغاء</button>
+              data-confirm="${esc(st(l, 'cancel_confirm'))}">
+          <button type="submit" class="link-btn link-btn--danger">${esc(st(l, 'cancel'))}</button>
         </form>
       </div>` : ''}
   </article>`;
 };
 
-const statsHtml = (stats) => `
-  <div class="stat"><span>طلبات اليوم</span><strong>${stats.total}</strong></div>
-  <div class="stat"><span>قيد التحضير</span><strong>${stats.preparingNow == null ? 0 : stats.preparingNow}</strong></div>
-  <div class="stat"><span>جاهز الآن</span><strong>${stats.readyNow == null ? 0 : stats.readyNow}</strong></div>
-  <div class="stat"><span>متوسط التحضير</span><strong>${fmtMinutes(stats.medianPrep)}</strong></div>
-  <div class="stat"><span>على الوقت</span><strong>${stats.onTimePct == null ? '—' : stats.onTimePct + '%'}</strong></div>
-  <div class="stat"><span>مسحات QR</span><strong>${stats.scans}</strong></div>`;
+const statsHtml = (stats, lang = 'ar') => {
+  const l = normalizeLang(lang);
+  return `
+  <div class="stat"><span>${esc(st(l, 'stat_today'))}</span><strong>${stats.total}</strong></div>
+  <div class="stat"><span>${esc(st(l, 'stat_preparing'))}</span><strong>${stats.preparingNow == null ? 0 : stats.preparingNow}</strong></div>
+  <div class="stat"><span>${esc(st(l, 'stat_ready_now'))}</span><strong>${stats.readyNow == null ? 0 : stats.readyNow}</strong></div>
+  <div class="stat"><span>${esc(st(l, 'stat_avg_prep'))}</span><strong>${esc(fmtMinutes(stats.medianPrep, l))}</strong></div>
+  <div class="stat"><span>${esc(st(l, 'stat_on_time'))}</span><strong>${stats.onTimePct == null ? '—' : stats.onTimePct + '%'}</strong></div>
+  <div class="stat"><span>${esc(st(l, 'stat_qr'))}</span><strong>${stats.scans}</strong></div>`;
+};
 
-function staffBoardSections(shop, orders, stats) {
+function staffBoardSections(shop, orders, stats, lang = 'ar') {
+  const l = normalizeLang(lang);
   const byNumber = (a, b) => Number(a.display_number) - Number(b.display_number);
   const preparing = orders.filter((o) => ['new', 'preparing'].includes(o.status)).sort(byNumber);
   const ready = orders.filter((o) => o.status === 'ready').sort(byNumber);
@@ -668,12 +777,12 @@ function staffBoardSections(shop, orders, stats) {
     .sort((a, b) => Date.parse(b.cancelled_at || b.collected_at || b.created_at) - Date.parse(a.cancelled_at || a.collected_at || a.created_at));
 
   const cards = (list, emptyText) =>
-    list.length ? list.map((o) => orderCard(shop, o)).join('') : `<p class="empty">${emptyText}</p>`;
+    list.length ? list.map((o) => orderCard(shop, o, l)).join('') : `<p class="empty">${esc(emptyText)}</p>`;
 
   const doneRows = done.map((o) => `
     <div class="done-row">
-      <span>#${Number(o.display_number)}${o.rating ? ` · تقييم ${Number(o.rating)}/5` : ''}</span>
-      <span class="chip ${staffChipClass(o)}">${customerStatusLabel(o.status)}</span>
+      <span>#${Number(o.display_number)}${o.rating ? ` · ${esc(st(l, 'rating_short', { rating: Number(o.rating) }))}` : ''}</span>
+      <span class="chip ${staffChipClass(o)}">${esc(customerStatusLabel(o.status, l))}</span>
       <span class="hint">${fmtTime(o.collected_at || o.cancelled_at || o.created_at)}</span>
     </div>`).join('');
 
@@ -686,32 +795,36 @@ function staffBoardSections(shop, orders, stats) {
       active: stats.active
     },
     sections: {
-      preparing: cards(preparing, 'ما في طلبات قيد التحضير. أول ما زبون يمسح الـQR ويكتب رقمه، بيطلع الطلب هون.'),
-      ready: cards(ready, 'ما في طلبات جاهزة.'),
+      preparing: cards(preparing, st(l, 'empty_preparing')),
+      ready: cards(ready, st(l, 'empty_ready')),
       done: doneRows,
-      stats: statsHtml(stats)
+      stats: statsHtml(stats, l)
     }
   };
 }
 
-const staffBoardPage = (shop, orders, stats, { message = null, error = null } = {}) => {
-  const fragments = staffBoardSections(shop, orders, stats);
+const staffBoardPage = (shop, orders, stats, { message = null, error = null, lang = 'ar' } = {}) => {
+  const l = normalizeLang(lang);
+  const fragments = staffBoardSections(shop, orders, stats, l);
+  const name = shopName(shop, l);
   return layout({
-    title: `لوحة ${shop.name_ar}`,
+    title: st(l, 'board_title', { shop: name }),
     manifest: `/staff/${encodeURIComponent(shop.slug)}/manifest.webmanifest`,
     theme: themeOf(shop),
+    lang: l,
     body: `
-  <header class="app-top">
+  <header class="app-top app-top--staff">
     <div class="app-top-inner">
       ${customerBrand(shop)}
       <div class="app-top-right">
-        <span class="shop-label">${esc(shop.name_ar)}</span>
-        <span class="conn conn--ok" id="connStatus" aria-live="polite">متصل</span>
-        <button type="button" class="link-btn" id="staffSoundBtn">تنبيه صوتي</button>
-        <a href="/s/${esc(shop.slug)}" target="_blank" rel="noopener">واجهة الزبون</a>
-        <a href="/stand/${esc(shop.slug)}" target="_blank" rel="noopener">بوستر QR</a>
+        <span class="shop-label">${esc(name)}</span>
+        <span class="conn conn--ok" id="connStatus" aria-live="polite">${esc(st(l, 'connected'))}</span>
+        <button type="button" class="link-btn" id="staffSoundBtn">${esc(st(l, 'sound_off'))}</button>
+        <a href="/s/${esc(shop.slug)}" target="_blank" rel="noopener">${esc(st(l, 'customer_view'))}</a>
+        <a href="/stand/${esc(shop.slug)}" target="_blank" rel="noopener">${esc(st(l, 'qr_poster'))}</a>
+        ${langToggle(l, `/staff/${shop.slug}`, 'lang-toggle--header')}
         <form method="post" action="/staff/${esc(shop.slug)}/logout">
-          <button type="submit" class="link-btn">خروج</button>
+          <button type="submit" class="link-btn">${esc(st(l, 'logout'))}</button>
         </form>
       </div>
     </div>
@@ -725,24 +838,24 @@ const staffBoardPage = (shop, orders, stats, { message = null, error = null } = 
 
     <div class="board-toolbar">
       <div class="mode-banner">
-        <strong>الطلبات تظهر لحالها</strong>
-        <span class="hint">أول ما الزبون يمسح الـQR ويكتب رقمه، بيطلع الطلب هون. اضغط «جاهز» لما يجهز، و«تم التسليم» لما يستلمه — وبعدها بتطلعله شاشة التقييم.</span>
+        <strong>${esc(st(l, 'mode_title'))}</strong>
+        <span class="hint">${esc(st(l, 'mode_hint'))}</span>
       </div>
     </div>
 
     <div class="board board--2">
       <section class="board-col">
-        <div class="board-head"><h2>قيد التحضير</h2><span class="count" id="count-preparing">${fragments.counts.preparing}</span></div>
+        <div class="board-head"><h2>${esc(st(l, 'col_preparing'))}</h2><span class="count" id="count-preparing">${fragments.counts.preparing}</span></div>
         <div class="board-cards" id="col-preparing">${fragments.sections.preparing}</div>
       </section>
       <section class="board-col">
-        <div class="board-head"><h2>جاهز</h2><span class="count" id="count-ready">${fragments.counts.ready}</span></div>
+        <div class="board-head"><h2>${esc(st(l, 'col_ready'))}</h2><span class="count" id="count-ready">${fragments.counts.ready}</span></div>
         <div class="board-cards" id="col-ready">${fragments.sections.ready}</div>
       </section>
     </div>
 
     <details class="done-list" id="doneList" ${fragments.counts.done ? '' : 'hidden'}>
-      <summary>خلصت اليوم <span id="count-done">${fragments.counts.done}</span></summary>
+      <summary>${esc(st(l, 'done_today'))} <span id="count-done">${fragments.counts.done}</span></summary>
       <div id="doneBody">${fragments.sections.done}</div>
     </details>
     ${poweredLine(shop)}
@@ -956,6 +1069,7 @@ module.exports = {
   normalizeLang,
   customerErrorMessage,
   ct,
+  staffText,
   markSvg,
   THEMES,
   themeOf,
