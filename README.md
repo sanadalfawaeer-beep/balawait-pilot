@@ -60,9 +60,9 @@ Open `http://localhost:3000`.
 
 1. Scans the static QR → enters the order number (digits, 1–9999).
 2. BalaWait opens a tracking record for that number today (`preparing`, ETA = shop default). It appears on the staff iPad board within ~18 s (or immediately on refresh).
-3. **Notification confirmation screen:** «فعّل التنبيهات» — unlocks audio, asks for notification permission, subscribes to Web Push when supported. There is no “continue without notifications” button; if permission is denied or push is unavailable, the button still advances to the ETA screen using in-page chime/vibration, and the ETA screen offers «تفعيل التنبيهات» again.
+3. **Notification confirmation screen:** «فعّل التنبيهات» — the button is a real `<button>` that stays disabled until the page JS is attached, so an early tap can never navigate past push setup. Pressing it unlocks audio, asks for notification permission, subscribes to Web Push, saves the subscription, and the server sends an immediate **welcome push** to prove the phone can receive notifications. There is no “continue without notifications” button; if permission is denied or push is unavailable/fails, the button still advances to the ETA screen using in-page chime/vibration, with a clear tip explaining how to fix it (allow permission, open in Chrome/Safari, or on iPhone add to Home Screen).
 4. **ETA screen:** order number, «قيد التحضير», live countdown «~8 دقائق», ready-by time, notification status.
-5. **Ready:** staff tap «جاهز» → Web Push sent to stored subscriptions → open page switches to the navy «طلبك جاهز» screen, chimes and vibrates (tab title changes).
+5. **Ready:** staff tap «جاهز» → Web Push sent to stored subscriptions in the customer's language (Arabic/English) with the shop's icon → open page switches to the navy «طلبك جاهز» screen, chimes and vibrates (tab title changes).
 6. **Rating:** staff tap «تم التسليم» (or customer taps «استلمت طلبي — قيّم تجربتك» on the ready screen) → 1–5 star screen → rating stored → short thank-you → **redirect to the shop's direct Google Maps place page** (e.g. Holy Smash Burger's listing, not a Google search).
 
 ### Staff (iPad-first)
@@ -91,8 +91,12 @@ Customer screens — lookup, notification confirmation, ETA, ready, rating — h
 ### Notifications — what works where
 
 - **Web Push (real background notification):** Android Chrome, desktop browsers, iOS Home Screen web apps (iOS 16.4+), over **HTTPS** or localhost. VAPID keys are generated once and stored in `settings`, or set via `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
-- **iPhone Safari tab (normal QR scan):** Apple does not allow Web Push here. The app falls back to in-page mode: audio unlocked on confirm, chime/vibrate/full-screen while the page stays open. If Safari is closed or the phone locks, no alert arrives — a platform limit.
-- Push subscriptions are removed on collect/cancel; expired endpoints (404/410) are cleaned automatically.
+- **End-to-end confirmation on enable:** after saving the subscription, `POST /api/push/subscribe` (with `test: true`) sends a welcome push (`التنبيهات مفعّلة ✓` / `Notifications are on ✓`) through the exact same Web Push path used for ready alerts. If that test fails, the customer is put in in-page mode with a tip instead of a false “notifications are on”.
+- **Subscription hygiene:** before subscribing, the client checks whether an existing subscription was created with a different VAPID key and refreshes it; if `PushSubscription.toJSON()` is unavailable, `getKey()` buffers are converted to base64url correctly.
+- **Language + branding:** the tracking order stores the customer's language (`lang`), so ready and welcome pushes are Arabic or English; the payload carries `icon`/`badge` (Holy Smash red icon for the `holysmash` theme), `dir`, `lang`, and Android `vibrate`. Tapping the notification opens/focuses `/o/{token}`.
+- **iPhone Safari tab (normal QR scan):** Apple does not allow Web Push here. The app detects this and shows an inline tip: add the page to the Home Screen (Share → Add to Home Screen), then open it from there and enter the order number. Meanwhile it falls back to in-page mode: audio unlocked on confirm, chime/vibrate/full-screen while the page stays open. If Safari is closed or the phone locks, no alert arrives — a platform limit.
+- **Other fallbacks with tips:** in-app browsers (WhatsApp/Instagram/etc. → open in Chrome/Safari), non-HTTPS connections, browsers without Notification/Push, blocked permission, dismissed prompt, or a failed server test push. The ETA screen keeps the tip visible and offers «تفعيل التنبيهات» again when retrying makes sense.
+- Push subscriptions are removed on collect/cancel; expired endpoints (404/410) are cleaned automatically. Staff board events log `push_subscribed` and `ready_push` (`total`/`sent`/`failed`) for diagnostics.
 
 ### ETA
 
@@ -109,7 +113,7 @@ cd app
 npm run smoke
 ```
 
-**97 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen (no skip button), tracking order creation/reuse, no order summary, ETA/status API, push key/service worker, VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
+**99 checks passed** (Firestore backend) — admin shop create/edit + invalid Google URL rejection, QR SVG, staff auth/board API, lookup → notification screen (no skip button, JS-gated notify button + guidance slot), tracking order creation/reuse + stored customer language, no order summary, ETA/status API, push key/service worker (icon + vibration options), VAPID settings persistence, subscription validation/storage/cleanup, advance to ready, undo, collect, rating validation/storage/Google redirect URL, cancelled and collected states, Arabic/English toggle on lookup / notify / status pages (including safe redirect next and keeping order context), Holy Smash customer theme/logo/manifest, themed staff board/login, and the `/staff` shop chooser. The test deletes its temporary shop, orders, events, counters and subscriptions from Firestore.
 
 ---
 
@@ -142,6 +146,7 @@ The earlier project folder `C:\Users\user\cafe-status-demo` is kept untouched as
 - No per-order ETA, no repeat-ring button, no auto-expiry, no low-rating gating (all ratings redirect to Google).
 - No seller order creation, no order items, no WhatsApp/phone capture.
 - Customer UI is Arabic-first with an English toggle; staff, chooser and admin UI are Arabic-only.
+- iPhone needs the page added to the Home Screen for background notifications (iOS 16.4+); in-app browsers (WhatsApp/Instagram) and non-HTTPS links can only use the in-page alert until opened in Chrome/Safari over HTTPS. Both cases show an explanatory tip.
 - One shared PIN per shop, no CSRF tokens, no per-staff accounts, in-memory rate limits.
 - Firestore is on the free Spark tier; Firestore security rules are not used because all access is server-side via the service account.
 - Render free web service sleeps after inactivity; first request after sleep is slower.

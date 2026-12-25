@@ -17,16 +17,18 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
+  const icon = data.icon || '/icons/icon-192.png';
   const title = data.title || 'طلبك جاهز ☕';
   const options = {
     body: data.body || 'طلبك جاهز — تفضل عالكاونتر',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    icon,
+    badge: data.badge || icon,
     tag: data.tag || 'balawait-order',
     renotify: true,
     requireInteraction: true,
-    dir: 'rtl',
-    lang: 'ar',
+    vibrate: [180, 90, 180, 90, 260],
+    dir: data.dir === 'ltr' ? 'ltr' : 'rtl',
+    lang: data.lang === 'en' ? 'en' : 'ar',
     data: { url: data.url || '/' }
   };
   event.waitUntil(self.registration.showNotification(title, options));
@@ -35,6 +37,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const absoluteUrl = new URL(targetUrl, self.location.origin).href;
   event.waitUntil(
     (async () => {
       const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -46,7 +49,7 @@ self.addEventListener('notificationclick', (event) => {
           }
         } catch {}
       }
-      if (self.clients.openWindow) await self.clients.openWindow(targetUrl);
+      if (self.clients.openWindow) await self.clients.openWindow(absoluteUrl);
     })()
   );
 });

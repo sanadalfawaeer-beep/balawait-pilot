@@ -202,12 +202,14 @@ async function getJson(pathname, headers = {}) {
     const lookup5Html = await lookup5.text();
     ok(lookup5.status === 200 && lookup5Html.includes('id="notifyStep"'), 'lookup renders notification confirmation screen');
     ok(lookup5Html.includes('فعّل التنبيهات') && lookup5Html.includes('id="notifyBtn"') && !lookup5Html.includes('skipNotifyBtn') && !lookup5Html.includes('بدون تنبيه'), 'notify screen asks to confirm notifications without a skip button');
+    ok(lookup5Html.includes('id="notifyBtn" disabled') && lookup5Html.includes('data-notify-tip'), 'notify button waits for JS so an early tap cannot skip push setup');
     ok(lookup5Html.includes('id="orderStatus"') && lookup5Html.includes('statusMount'), 'notify screen embeds hidden status card');
     ok(!lookup5Html.includes('هذا طلبك؟') && !lookup5Html.includes('confirmForm'), 'old order-confirmation screen is gone');
 
     let order = await store.lookupOrder(shop.id, today, 5);
     ok(Boolean(order) && order.display_number === 5, 'tracking order created for entered number');
     ok(order.status === 'preparing', 'tracking order starts as preparing');
+    ok(order.lang === 'ar', 'tracking order stores the customer language');
     ok(!Object.prototype.hasOwnProperty.call(order, 'items_text'), 'no order summary field on order');
     ok(order.eta_min === 9, 'tracking order uses shop default ETA');
 
@@ -242,7 +244,7 @@ async function getJson(pathname, headers = {}) {
     ok((await store.getSetting('vapid_keys')) !== null, 'VAPID keys persisted in settings');
     const sw = await fetch(`${BASE}/sw.js`);
     const swText = await sw.text();
-    ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification'), 'service worker served');
+    ok(sw.status === 200 && swText.includes("addEventListener('push'") && swText.includes('showNotification') && swText.includes('data.icon') && swText.includes('vibrate'), 'service worker served with icon and vibration options');
 
     /* ---------- Invalid lookup numbers ---------- */
 
@@ -354,7 +356,7 @@ async function getJson(pathname, headers = {}) {
     const enNotifyHtml = await enLookup.text();
     ok(enLookup.status === 200 && enNotifyHtml.includes('<html lang="en" dir="ltr">') && enNotifyHtml.includes('Turn on notifications') && enNotifyHtml.includes('id="notifyBtn"') && !enNotifyHtml.includes('skipNotifyBtn'), 'English notify screen renders without skip button');
     const order7 = await store.lookupOrder(shop.id, today, 7);
-    ok(Boolean(order7), 'English lookup creates tracking order');
+    ok(Boolean(order7) && order7.lang === 'en', 'English lookup creates tracking order and stores English language');
     ok(enNotifyHtml.includes(`/lang/ar?next=${encodeURIComponent(`/o/${order7.token}?step=notify`)}`) && enNotifyHtml.includes('العربية'), 'notify screen language toggle keeps the order context');
 
     const enNotifyAgain = await (await english.request(`/o/${order7.token}?step=notify`)).text();

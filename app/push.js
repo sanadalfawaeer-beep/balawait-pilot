@@ -7,6 +7,7 @@ const {
   listPushSubscriptions,
   deletePushSubscription
 } = require('./db');
+const views = require('./views');
 
 const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:hello@balawait.jo';
 
@@ -44,24 +45,46 @@ async function getPublicKey() {
   return (await configure()).publicKey;
 }
 
-async function sendReadyPush(order, shop) {
-  if (!order || !order.token) return;
+function iconFor(shop) {
+  return shop && shop.theme === 'holysmash'
+    ? '/brands/holy-smash/icon-192.png'
+    : '/icons/icon-192.png';
+}
+
+function buildPayload(order, shop, kind) {
+  const lang = order.lang === 'en' ? 'en' : 'ar';
+  const number = Number(order.display_number);
+  const shopLabel = lang === 'en' && shop.name_en ? shop.name_en : shop.name_ar;
+  const icon = iconFor(shop);
+  const isWelcome = kind === 'welcome';
+  const title = views.ct(lang, isWelcome ? 'push_welcome_title' : 'push_ready_title');
+  const body = views.ct(lang, isWelcome ? 'push_welcome_body' : 'push_ready_body', isWelcome
+    ? { number }
+    : { number, shop: shopLabel });
+  return JSON.stringify({
+    title,
+    body,
+    url: `/o/${order.token}`,
+    tag: isWelcome ? `enabled-${order.id}` : `order-${order.id}`,
+    icon,
+    badge: icon,
+    dir: lang === 'en' ? 'ltr' : 'rtl',
+    lang
+  });
+}
+
+async function deliver(order, payload) {
   const subscriptions = await listPushSubscriptions(order.id);
-  if (!subscriptions.length) return;
+  const summary = { total: subscriptions.length, sent: 0, failed: 0 };
+  if (!subscriptions.length) return summary;
 
   try {
     await configure();
   } catch (error) {
     console.warn('push configure failed:', error.message);
-    return;
+    summary.failed = subscriptions.length;
+    return summary;
   }
-
-  const payload = JSON.stringify({
-    title: 'طلبك جاهز ☕',
-    body: `طلب #${order.display_number} من ${shop.name_ar} جاهز — تفضل عالكاونتر`,
-    url: `/o/${order.token}`,
-    tag: `order-${order.id}`
-  });
 
   await Promise.all(
     subscriptions.map(async (row) => {
@@ -71,18 +94,36 @@ async function sendReadyPush(order, shop) {
       };
       try {
         await webpush.sendNotification(subscription, payload, { TTL: 900, urgency: 'high' });
+        summary.sent += 1;
       } catch (error) {
+        summary.failed += 1;
         const status = error && error.statusCode;
         if (status === 404 || status === 410) {
           try {
             await deletePushSubscription(row.id);
           } catch {}
         } else {
-          console.warn('push send failed:', status || (error && error.message));
+          console.warn(
+            'push send failed:',
+            status || (error && error.message),
+            error && error.body ? String(error.body).slice(0, 200) : ''
+          );
         }
       }
     })
   );
+
+  return summary;
 }
 
-module.exports = { getPublicKey, sendReadyPush };
+async function sendReadyPush(order, shop) {
+  if (!order || !order.token) return { total: 0, sent: 0, failed: 0 };
+  return deliver(order, buildPayload(order, shop, 'ready'));
+}
+
+async function sendWelcomePush(order, shop) {
+  if (!order || !order.token) return { total: 0, sent: 0, failed: 0 };
+  return deliver(order, buildPayload(order, shop, 'welcome'));
+}
+
+module.exports = { getPublicKey, sendReadyPush, sendWelcomePush };

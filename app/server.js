@@ -314,7 +314,7 @@ app.post('/s/:slug', async (req, res) => {
 
   let result;
   try {
-    result = await lookupOrTrackOrder(shop, number);
+    result = await lookupOrTrackOrder(shop, number, undefined, lang);
   } catch (error) {
     console.error(error);
     return res.status(500).send(views.customerLookupPage(shop, {
@@ -434,8 +434,22 @@ app.post('/api/push/subscribe', async (req, res) => {
     p256dh: String(keys.p256dh),
     auth: String(keys.auth)
   });
-  await addEvent(order.shop_id, order.id, 'push_subscribed', {});
-  res.json({ ok: true });
+  const wantsTest = Boolean(req.body && req.body.test);
+  await addEvent(order.shop_id, order.id, 'push_subscribed', { test: wantsTest });
+
+  const response = { ok: true };
+  if (wantsTest) {
+    response.testSent = false;
+    try {
+      const shop = await getShopById(order.shop_id);
+      const summary = await push.sendWelcomePush(order, shop);
+      response.testSent = summary.sent > 0;
+      if (!response.testSent) console.warn('welcome push not delivered:', JSON.stringify(summary));
+    } catch (error) {
+      console.warn('welcome push error:', error && error.message);
+    }
+  }
+  res.json(response);
 });
 
 /* ---------- Staff ---------- */
@@ -535,7 +549,11 @@ app.post('/staff/:slug/orders/:id/advance', requireShop, async (req, res) => {
 
   if (updated && updated.status === 'ready') {
     try {
-      await push.sendReadyPush(updated, req.shop);
+      const summary = await push.sendReadyPush(updated, req.shop);
+      if (summary && summary.total > 0) {
+        await addEvent(req.shop.id, updated.id, 'ready_push', summary);
+        if (summary.failed > 0) console.warn('ready push incomplete:', JSON.stringify(summary));
+      }
     } catch (error) {
       console.warn('ready push error:', error && error.message);
     }

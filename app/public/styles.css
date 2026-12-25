@@ -1155,3 +1155,23 @@ html[lang="en"] .theme-holysmash .lookup-form label,
 html[lang="en"] .theme-holysmash .field label { font-family: 'Archivo', 'Segoe UI', sans-serif; font-weight: 700; }
 html[lang="en"] .theme-holysmash .eta-value { font-family: 'Anton', 'Archivo', sans-serif; font-weight: 400; letter-spacing: .01em; }
 html[lang="en"] .theme-holysmash .rating-thanks { font-family: 'Anton', 'Archivo', sans-serif; font-weight: 400; text-transform: none; letter-spacing: .02em; }
+
+/* ---------- Push / notification guidance ---------- */
+
+.notify-tip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong, var(--border));
+  background: var(--oat);
+  color: var(--ink, var(--cocoa));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  text-align: start;
+}
+.theme-holysmash .notify-tip {
+  background: #FBF6EE;
+  border-color: #E4CDB9;
+  color: #2A1416;
+}

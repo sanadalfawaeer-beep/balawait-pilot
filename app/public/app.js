@@ -105,7 +105,14 @@
       collected_title: 'بالهناء والشفاء',
       collected_sub: 'شكراً لزيارتك — قيّم تجربتك',
       cancelled_title: 'تم إلغاء الطلب',
-      cancelled_sub: 'احكي مع الموظف إذا في أي سؤال'
+      cancelled_sub: 'احكي مع الموظف إذا في أي سؤال',
+      tip_ios: 'على الآيفون: الإشعارات تشتغل بعد إضافة الصفحة للشاشة الرئيسية. اضغط زر المشاركة في سفاري ← «إضافة إلى الشاشة الرئيسية»، بعدها افتح التطبيق من الشاشة الرئيسية وأدخل رقم الطلب.',
+      tip_insecure: 'الإشعارات تحتاج اتصال آمن (HTTPS). افتح رابط الموقع الآمن وجرّب مرة ثانية.',
+      tip_inapp: 'الإشعارات ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام. افتح الرابط في Chrome أو Safari.',
+      tip_unsupported: 'هذا المتصفح ما بيدعم الإشعارات. افتح الرابط في Chrome أو Safari.',
+      tip_denied: 'الإشعارات محظورة لهذا الموقع. اسمح فيها من إعدادات المتصفح (أيقونة القفل جنب الرابط) وجرّب مرة ثانية.',
+      tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح تفعيل الإشعارات.',
+      tip_push_failed: 'ما قدرنا نفعّل إشعارات النظام. خلّينا الصفحة مفتوحة ورح ننبّهك بالصوت والاهتزاز.'
     },
     en: {
       enabling: 'Enabling...',
@@ -133,7 +140,14 @@
       collected_title: 'Enjoy your meal',
       collected_sub: 'Thanks for visiting — rate your experience',
       cancelled_title: 'Order cancelled',
-      cancelled_sub: 'Please ask the staff if you have any questions'
+      cancelled_sub: 'Please ask the staff if you have any questions',
+      tip_ios: 'On iPhone: notifications work after adding this page to your Home Screen. Tap Share in Safari → “Add to Home Screen”, then open the app from your Home Screen and enter your order number again.',
+      tip_insecure: "Notifications need a secure (HTTPS) connection. Open the site's HTTPS link and try again.",
+      tip_inapp: "Notifications don't work inside apps like WhatsApp or Instagram. Open this link in Chrome or Safari.",
+      tip_unsupported: "This browser doesn't support notifications. Open this link in Chrome or Safari.",
+      tip_denied: 'Notifications are blocked for this site. Allow them from your browser settings (the lock icon in the address bar) and try again.',
+      tip_dismissed: 'Please tap “Allow” when the browser asks to enable notifications.',
+      tip_push_failed: "We couldn't turn on system notifications. Keep this page open and we'll alert you with sound and vibration."
     }
   };
 
@@ -158,6 +172,65 @@
 
   /* ---------- Notifications (Web Push when available, in-page fallback otherwise) ---------- */
 
+  function bufferToBase64Url(buffer) {
+    if (!buffer) return '';
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+    return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function sameKeyBytes(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  function detectPushEnv() {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true
+    );
+    const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Twitter|TikTok|Snapchat|MicroMessenger/i.test(ua);
+    const secure = window.isSecureContext !== false;
+    const hasApi = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+    const permission = 'Notification' in window ? Notification.permission : 'unsupported';
+    let reason = null;
+    if (!secure) reason = 'insecure';
+    else if (isIOS && !standalone) reason = 'ios-tab';
+    else if (inApp) reason = 'in-app';
+    else if (!hasApi) reason = 'unsupported';
+    else if (permission === 'denied') reason = 'denied';
+    return { isIOS, standalone, inApp, secure, hasApi, permission, reason };
+  }
+
+  const TIP_KEYS = {
+    'ios-tab': 'tip_ios',
+    insecure: 'tip_insecure',
+    'in-app': 'tip_inapp',
+    unsupported: 'tip_unsupported',
+    denied: 'tip_denied',
+    dismissed: 'tip_dismissed',
+    'push-failed': 'tip_push_failed'
+  };
+
+  function showTip(el, reason) {
+    if (!el) return;
+    const key = reason ? TIP_KEYS[reason] : null;
+    if (key) {
+      el.textContent = tr(key);
+      el.classList.remove('hidden');
+    } else {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+  }
+
   async function requestNotifications(token) {
     // Start audio unlock synchronously inside the tap; do not await before asking permission.
     const ctx = makeAudioContext();
@@ -167,45 +240,74 @@
       } catch {}
     }
 
+    const env = detectPushEnv();
     let pushSubscribed = false;
-    try {
-      if ('Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window) {
+    let reason = env.reason;
+
+    if (!reason) {
+      try {
         let permission = Notification.permission;
         if (permission === 'default') permission = await Notification.requestPermission();
-        if (permission === 'granted') {
-          const registration = await navigator.serviceWorker.register('/sw.js');
+        if (permission !== 'granted') {
+          reason = permission === 'denied' ? 'denied' : 'dismissed';
+        } else {
+          const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
           await navigator.serviceWorker.ready;
           const keyRes = await fetch('/api/push/key', { cache: 'no-store' });
-          if (keyRes.ok) {
-            const keyJson = await keyRes.json();
-            if (keyJson && keyJson.publicKey) {
-              let subscription = await registration.pushManager.getSubscription();
-              if (!subscription) {
-                subscription = await registration.pushManager.subscribe({
-                  userVisibleOnly: true,
-                  applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
-                });
-              }
-              const subscriptionJson = typeof subscription.toJSON === 'function'
-                ? subscription.toJSON()
-                : { endpoint: subscription.endpoint, keys: { p256dh: subscription.getKey('p256dh'), auth: subscription.getKey('auth') } };
-              const saveRes = await fetch('/api/push/subscribe', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token, subscription: subscriptionJson })
-              });
-              pushSubscribed = saveRes.ok;
+          if (!keyRes.ok) throw new Error(`push key HTTP ${keyRes.status}`);
+          const keyJson = await keyRes.json();
+          if (!keyJson || !keyJson.publicKey) throw new Error('push key missing');
+          const serverKey = urlBase64ToUint8Array(keyJson.publicKey);
+
+          let subscription = await registration.pushManager.getSubscription();
+          if (subscription) {
+            const currentKey = subscription.options && subscription.options.applicationServerKey;
+            const sameKey = currentKey && sameKeyBytes(new Uint8Array(currentKey), serverKey);
+            if (!sameKey) {
+              try {
+                await subscription.unsubscribe();
+              } catch {}
+              subscription = null;
             }
           }
+          if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: serverKey
+            });
+          }
+
+          const json = typeof subscription.toJSON === 'function' ? subscription.toJSON() : null;
+          let keys = json && json.keys && json.keys.p256dh && json.keys.auth ? json.keys : null;
+          if (!keys) {
+            keys = {
+              p256dh: bufferToBase64Url(subscription.getKey('p256dh')),
+              auth: bufferToBase64Url(subscription.getKey('auth'))
+            };
+          }
+
+          const saveRes = await fetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, subscription: { endpoint: subscription.endpoint, keys }, test: true })
+          });
+          const saveJson = await saveRes.json().catch(() => null);
+          if (saveRes.ok && saveJson && saveJson.ok && saveJson.testSent !== false) {
+            pushSubscribed = true;
+            reason = null;
+          } else {
+            reason = 'push-failed';
+          }
         }
+      } catch (error) {
+        console.warn('notifications setup failed', error);
+        reason = 'push-failed';
       }
-    } catch (error) {
-      console.warn('notifications setup failed', error);
     }
 
     const mode = pushSubscribed ? 'push' : (ctx ? 'inpage' : 'none');
     storageSet('bw_notify', mode);
-    return { mode, audioCtx: ctx, pushSubscribed };
+    return { mode, audioCtx: ctx, pushSubscribed, reason };
   }
 
   /* ---------- Notify-confirmation step ---------- */
@@ -218,7 +320,11 @@
     if (!step || !mount || !card) return;
 
     const token = card.dataset.token || step.dataset.token;
+    const stepTip = step.querySelector('[data-notify-tip]');
+    const env = detectPushEnv();
     let busy = false;
+
+    showTip(stepTip, env.reason);
 
     function go(result) {
       step.classList.add('hidden');
@@ -230,15 +336,18 @@
         token,
         audioCtx: result.audioCtx || null,
         soundEnabled: Boolean(result.audioCtx) || Boolean(result.pushSubscribed),
-        notifyMode: result.mode || 'none'
+        notifyMode: result.mode || 'none',
+        notifyReason: result.reason || null
       });
     }
 
     if (notifyBtn) {
+      notifyBtn.disabled = false;
       notifyBtn.addEventListener('click', async (event) => {
         event.preventDefault();
         if (busy) return;
         busy = true;
+        notifyBtn.disabled = true;
         notifyBtn.textContent = tr('enabling');
         notifyBtn.classList.add('is-loading');
         try {
@@ -249,7 +358,7 @@
           go(result);
         } catch (error) {
           console.warn(error);
-          go({ mode: 'none', audioCtx: null, pushSubscribed: false });
+          go({ mode: 'none', audioCtx: null, pushSubscribed: false, reason: 'push-failed' });
         }
       });
     }
@@ -260,11 +369,23 @@
   function initCustomerStatus(card, options = {}) {
     const token = options.token || card.dataset.token;
     const initialStatus = card.dataset.status || 'preparing';
+    const env = detectPushEnv();
     let lastStatus = initialStatus;
     let soundEnabled = options.soundEnabled != null
       ? Boolean(options.soundEnabled)
       : storageGet('bw_sound') === '1';
     let notifyMode = options.notifyMode || storageGet('bw_notify') || (soundEnabled ? 'inpage' : 'none');
+    let notifyReason = options.notifyReason || null;
+    if (notifyMode === 'push') {
+      if (env.reason) {
+        notifyMode = soundEnabled ? 'inpage' : 'none';
+        notifyReason = notifyReason || env.reason;
+      } else if (env.hasApi && Notification.permission !== 'granted') {
+        notifyMode = soundEnabled ? 'inpage' : 'none';
+        notifyReason = notifyReason || (Notification.permission === 'denied' ? 'denied' : 'push-failed');
+      }
+    }
+    if (!notifyReason && notifyMode !== 'push' && env.reason) notifyReason = env.reason;
     let audioCtx = options.audioCtx || null;
     let pollTimer = null;
     let etaTimer = null;
@@ -287,6 +408,7 @@
     const etaValue = card.querySelector('[data-eta-value]');
     const notifyState = card.querySelector('#notifyState');
     const enableNotifyBtn = card.querySelector('#enableNotifyBtn');
+    const notifyTip = card.querySelector('[data-notify-tip]');
     const ratingThanks = card.querySelector('#ratingThanks');
     const ratingHint = card.querySelector('#ratingHint');
     const reviewLink = card.querySelector('#reviewLink');
@@ -322,8 +444,10 @@
         notifyState.classList.toggle('is-on', notifyMode !== 'none');
       }
       if (enableNotifyBtn) {
-        enableNotifyBtn.classList.toggle('hidden', notifyMode === 'push' || notifyMode === 'inpage');
+        const structuralBlock = Boolean(env.reason && env.reason !== 'denied');
+        enableNotifyBtn.classList.toggle('hidden', notifyMode === 'push' || structuralBlock);
       }
+      showTip(notifyTip, notifyMode === 'push' ? null : notifyReason);
     }
 
     if (enableNotifyBtn) {
@@ -334,6 +458,7 @@
         try {
           const result = await requestNotifications(token);
           notifyMode = result.mode;
+          notifyReason = result.reason || null;
           if (result.audioCtx) {
             audioCtx = result.audioCtx;
             soundEnabled = true;

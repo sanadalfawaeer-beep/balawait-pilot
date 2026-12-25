@@ -188,7 +188,18 @@ const CUSTOMER_T = {
     err_invalid: 'أدخل رقم طلب صحيح (1 – 9999).',
     err_cancelled: 'هذا الطلب ملغي — احكي مع الموظف.',
     err_server: 'صار خطأ. جرّب مرة ثانية.',
-    err_lookup: 'ما لقينا طلب بهذا الرقم اليوم. تأكد من الرقم أو اسأل الموظف.'
+    err_lookup: 'ما لقينا طلب بهذا الرقم اليوم. تأكد من الرقم أو اسأل الموظف.',
+    tip_ios: 'على الآيفون: الإشعارات تشتغل بعد إضافة الصفحة للشاشة الرئيسية. اضغط زر المشاركة في سفاري ← «إضافة إلى الشاشة الرئيسية»، بعدها افتح التطبيق من الشاشة الرئيسية وأدخل رقم الطلب.',
+    tip_insecure: 'الإشعارات تحتاج اتصال آمن (HTTPS). افتح رابط الموقع الآمن وجرّب مرة ثانية.',
+    tip_inapp: 'الإشعارات ما تشتغل داخل تطبيقات مثل واتساب وإنستغرام. افتح الرابط في Chrome أو Safari.',
+    tip_unsupported: 'هذا المتصفح ما بيدعم الإشعارات. افتح الرابط في Chrome أو Safari.',
+    tip_denied: 'الإشعارات محظورة لهذا الموقع. اسمح فيها من إعدادات المتصفح (أيقونة القفل جنب الرابط) وجرّب مرة ثانية.',
+    tip_dismissed: 'لازم تضغط «سماح» لما يطلب منك المتصفح تفعيل الإشعارات.',
+    tip_push_failed: 'ما قدرنا نفعّل إشعارات النظام. خلّينا الصفحة مفتوحة ورح ننبّهك بالصوت والاهتزاز.',
+    push_ready_title: 'طلبك جاهز ☕',
+    push_ready_body: 'طلب #{number} من {shop} جاهز — تفضل عالكاونتر',
+    push_welcome_title: 'التنبيهات مفعّلة ✓',
+    push_welcome_body: 'رح نوصلك إشعار أول ما طلب #{number} يجهز.'
   },
   en: {
     switch_label: 'العربية',
@@ -237,7 +248,18 @@ const CUSTOMER_T = {
     err_invalid: 'Enter a valid order number (1 – 9999).',
     err_cancelled: 'This order was cancelled — please ask the staff.',
     err_server: 'Something went wrong. Please try again.',
-    err_lookup: "We couldn't find an order with that number today. Check the number or ask the staff."
+    err_lookup: "We couldn't find an order with that number today. Check the number or ask the staff.",
+    tip_ios: 'On iPhone: notifications work after adding this page to your Home Screen. Tap Share in Safari → “Add to Home Screen”, then open the app from your Home Screen and enter your order number again.',
+    tip_insecure: "Notifications need a secure (HTTPS) connection. Open the site's HTTPS link and try again.",
+    tip_inapp: "Notifications don't work inside apps like WhatsApp or Instagram. Open this link in Chrome or Safari.",
+    tip_unsupported: "This browser doesn't support notifications. Open this link in Chrome or Safari.",
+    tip_denied: 'Notifications are blocked for this site. Allow them from your browser settings (the lock icon in the address bar) and try again.',
+    tip_dismissed: 'Please tap “Allow” when the browser asks to enable notifications.',
+    tip_push_failed: "We couldn't turn on system notifications. Keep this page open and we'll alert you with sound and vibration.",
+    push_ready_title: 'Your order is ready ☕',
+    push_ready_body: 'Order #{number} at {shop} is ready — pick it up at the counter.',
+    push_welcome_title: 'Notifications are on ✓',
+    push_welcome_body: "We'll notify you as soon as order #{number} is ready."
   }
 };
 
@@ -409,6 +431,7 @@ const statusCardSection = (shop, order, lang = 'ar') => {
         </div>
         <div class="notify-state" id="notifyState">${ct(l, 'notify_default')}</div>
         <button type="button" class="btn btn--secondary btn--block hidden" id="enableNotifyBtn">${ct(l, 'notify_enable')}</button>
+        <p class="notify-tip hidden" data-notify-tip role="status"></p>
         <p class="hint">${ct(l, 'no_app')}</p>
       </div>
 
@@ -502,8 +525,10 @@ const customerNotifyPage = (shop, order, { lang = 'ar', next = '/' } = {}) => {
           <li>${ct(l, 'notify_li3')}</li>
         </ul>
 
-        <a class="btn btn--primary btn--block btn--confirm" id="notifyBtn" href="/o/${esc(order.token)}">${ct(l, 'notify_btn')}</a>
+        <button type="button" class="btn btn--primary btn--block btn--confirm" id="notifyBtn" disabled>${ct(l, 'notify_btn')}</button>
+        <noscript><a class="btn btn--secondary btn--block" href="/o/${esc(order.token)}">${ct(l, 'notify_btn')}</a></noscript>
         <p class="hint">${ct(l, 'notify_hint')}</p>
+        <p class="notify-tip hidden" data-notify-tip role="status"></p>
         ${poweredLine(shop)}
       </section>
 
@@ -920,6 +945,7 @@ module.exports = {
   customerStatusLabel,
   normalizeLang,
   customerErrorMessage,
+  ct,
   markSvg,
   THEMES,
   themeOf,

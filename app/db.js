@@ -168,7 +168,7 @@ async function lookupOrder(shopId, date, number) {
   return withId(snap);
 }
 
-async function createTrackingOrder(shop, number, { createdAt = null, eta = null, displayNumber = null } = {}) {
+async function createTrackingOrder(shop, number, { createdAt = null, eta = null, displayNumber = null, lang = 'ar' } = {}) {
   const created = createdAt ? new Date(createdAt) : new Date();
   const date = businessDate(created);
   const at = created.toISOString();
@@ -187,6 +187,7 @@ async function createTrackingOrder(shop, number, { createdAt = null, eta = null,
     business_date: date,
     status: 'preparing',
     eta_min: etaMin,
+    lang: lang === 'en' ? 'en' : 'ar',
     rating: null,
     rated_at: null,
     created_at: at,
@@ -212,11 +213,20 @@ async function createTrackingOrder(shop, number, { createdAt = null, eta = null,
   return getOrderById(docId);
 }
 
-async function lookupOrTrackOrder(shop, number, date = businessDate()) {
+async function lookupOrTrackOrder(shop, number, date = businessDate(), lang = 'ar') {
+  const wantLang = lang === 'en' ? 'en' : 'ar';
   const existing = await lookupOrder(shop.id, date, number);
-  if (existing) return { order: existing, created: false };
+  if (existing) {
+    if (existing.lang !== wantLang) {
+      try {
+        await ORDERS.doc(existing.id).update({ lang: wantLang });
+        existing.lang = wantLang;
+      } catch {}
+    }
+    return { order: existing, created: false };
+  }
   try {
-    const order = await createTrackingOrder(shop, number);
+    const order = await createTrackingOrder(shop, number, { lang: wantLang });
     return { order, created: true };
   } catch (error) {
     if (isExistsError(error)) {
